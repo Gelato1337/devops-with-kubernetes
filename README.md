@@ -2,6 +2,12 @@
 
 Each exercise has a GitHub release tagged with its number; the link points to the app directory in that release.
 
+Since 4.10 the course project's deployment configuration (Kustomize base + staging/production overlays, ArgoCD
+Applications) is in a separate repository,
+[Gelato1337/devops-with-kubernetes-config](https://github.com/Gelato1337/devops-with-kubernetes-config); this
+repository has the code and the workflow `.github/workflows/project-gitops.yaml` that builds the images and commits
+their tags there. Log output (4.7) is still deployed with ArgoCD from `log_output/` here.
+
 Secrets (database passwords) are committed only as SOPS + age encrypted files (`*/secrets/*.enc.yaml`); the age private
 key is not in this repository. Apply them with `sops --decrypt <file> | kubectl apply -f -`.
 
@@ -51,7 +57,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 4.7 | Baby steps to GitOps | [4.7](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.7/log_output) |
 | 4.8 | The project, step 24 | [4.8](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.8/project-gitops) |
 | 4.9 | The project, step 25 | [4.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.9/project-gitops) |
-| 4.10 | The project, the grande finale | |
+| 4.10 | The project, the grande finale | [4.10](https://github.com/Gelato1337/devops-with-kubernetes-config/tree/4.10) (configuration; code + workflow: [4.10](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.10/.github/workflows)) |
 | 5.1 | DIY CRD & Controller | |
 | 5.2 | Getting started with Istio service mesh | |
 | 5.3 | Log app, the Service Mesh Edition | |

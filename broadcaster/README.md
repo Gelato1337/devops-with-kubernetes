@@ -1,8 +1,10 @@
 # Broadcaster (4.6)
 
-> **Since 4.8** the project's Kubernetes manifests (this app's included) are in `../project-gitops/` and ArgoCD deploys
-> them (GitOps). The `manifests/` paths and `kubectl apply` commands below describe the setup up to 4.7 (see the tag
-> `4.7`).
+> **Since 4.8** the project's Kubernetes manifests (this app's included) are deployed by ArgoCD (GitOps): since 4.10
+> they live in the configuration repository
+> [Gelato1337/devops-with-kubernetes-config](https://github.com/Gelato1337/devops-with-kubernetes-config) (4.8–4.9:
+> `../project-gitops/`). The `manifests/` paths and `kubectl apply` commands below describe the setup up to 4.7 (see
+> the tag `4.7`).
 
 Sends the project's todo events to a chat service. The todo backend (`../todo_backend`) publishes a message to
 **NATS** every time a todo is created or updated:

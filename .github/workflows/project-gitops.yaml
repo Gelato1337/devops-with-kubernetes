@@ -1,10 +1,13 @@
-# GitOps for the project (4.8, 4.9): build the four images of the project, push them to GitHub Container Registry and
-# commit the new tags to the overlay of the environment. ArgoCD in the cluster deploys the commit; this workflow never
-# talks to the cluster. (The GKE workflows of chapter 4 are disabled.)
-#   push to main           -> images tagged <commit sha> -> project-gitops/overlays/staging
-#   push of a tag v1.2.3   -> images tagged v1.2.3       -> project-gitops/overlays/production (also pins its base
-#                                                           to the tag), committed to main
+# GitOps for the project (4.8-4.10): build the four images of the project, push them to GitHub Container Registry and
+# commit the new tags to the environment's overlay in the CONFIGURATION repository
+# Gelato1337/devops-with-kubernetes-config (since 4.10; before that the overlays were in project-gitops/ here).
+# ArgoCD in the cluster deploys from that repository; this workflow never talks to the cluster.
+#   push to main           -> images tagged <commit sha> -> overlays/staging
+#   push of a tag v1.2.3   -> images tagged v1.2.3       -> tag the config repo's main as v1.2.3, then
+#                                                           overlays/production (images + its base pinned to that tag)
 # Only v* tags release: the exercise tags of this repository (4.1, 4.2, ...) do not.
+# Writing to the config repository: secret CONFIG_REPO_DEPLOY_KEY, the private half of an SSH deploy key that has
+# write access to that one repository only. (The GKE workflows of chapter 4 are disabled.)
 name: Release the project (GitOps)
 
 on:
@@ -21,7 +24,7 @@ on:
       - '.github/workflows/project-gitops.yaml'
 
 permissions:
-  contents: write # commit the new tags (GITHUB_TOKEN pushes do not start new workflow runs)
+  contents: read # since 4.10 nothing is committed to this repository
   packages: write # push to ghcr.io
 
 concurrency: # one release at a time, so two commits to the overlays never race
@@ -70,12 +73,24 @@ jobs:
     needs: build # only when all four images are pushed
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the configuration repository
+        uses: actions/checkout@v7
         with:
-          ref: main # the overlays live on main, also when a tag started the run
+          repository: Gelato1337/devops-with-kubernetes-config
+          ref: main
+          ssh-key: ${{ secrets.CONFIG_REPO_DEPLOY_KEY }} # deploy key: write access to that repository only
+          fetch-depth: 0 # all history and tags (a release tags main)
       - uses: imranismail/setup-kustomize@v3
+      - name: Production release - tag the configuration it is released with
+        if: github.ref_type == 'tag'
+        run: |-
+          if git rev-parse -q --verify "refs/tags/$IMAGE_TAG" > /dev/null; then
+            echo "The config repository already has the tag $IMAGE_TAG; keeping it"
+          else
+            git tag "$IMAGE_TAG" && git push origin "$IMAGE_TAG"
+          fi
       - name: Use the new images
-        working-directory: project-gitops/overlays/${{ env.ENVIRONMENT }}
+        working-directory: overlays/${{ env.ENVIRONMENT }}
         run: |-
           kustomize edit set image \
             todo-app=$REGISTRY/todo-app:$IMAGE_TAG \
@@ -83,16 +98,17 @@ jobs:
             wiki-todo=$REGISTRY/wiki-todo:$IMAGE_TAG \
             broadcaster=$REGISTRY/broadcaster:$IMAGE_TAG
           if [ "$ENVIRONMENT" = production ]; then
-            # production takes the base from the release tag, not from main
-            sed -i "s|project-gitops/base?ref=.*|project-gitops/base?ref=$IMAGE_TAG|" kustomization.yaml
+            # production takes the base from the config repository at the release tag, not from main
+            sed -i "s|devops-with-kubernetes-config//base?ref=.*|devops-with-kubernetes-config//base?ref=$IMAGE_TAG|" kustomization.yaml
           fi
           cat kustomization.yaml
-      - name: Commit the overlay
+      - name: Commit and push to the configuration repository
         run: |-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-gitops/overlays/$ENVIRONMENT/kustomization.yaml
+          git add overlays/$ENVIRONMENT/kustomization.yaml
           git diff --cached --quiet && { echo "overlay already up to date"; exit 0; }
-          git commit -m "Release the project ${IMAGE_TAG::7} to $ENVIRONMENT"
+          git commit -m "Release the project ${IMAGE_TAG::7} to $ENVIRONMENT" \
+            -m "Code: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}"
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
           exit 1

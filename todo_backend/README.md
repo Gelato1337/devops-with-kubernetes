@@ -1,8 +1,10 @@
 # Todo backend
 
-> **Since 4.8** the project's Kubernetes manifests (this app's included) are in `../project-gitops/` and ArgoCD deploys
-> them (GitOps). The `manifests/` paths and `kubectl apply` commands below describe the setup up to 4.7 (see the tag
-> `4.7`).
+> **Since 4.8** the project's Kubernetes manifests (this app's included) are deployed by ArgoCD (GitOps): since 4.10
+> they live in the configuration repository
+> [Gelato1337/devops-with-kubernetes-config](https://github.com/Gelato1337/devops-with-kubernetes-config) (4.8–4.9:
+> `../project-gitops/`). The `manifests/` paths and `kubectl apply` commands below describe the setup up to 4.7 (see
+> the tag `4.7`).
 
 A FastAPI service that keeps the project's todos in Postgres. The todo app (`../todo_app`) calls it; the browser
 never does.
