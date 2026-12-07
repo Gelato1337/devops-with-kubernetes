@@ -1,35 +1,63 @@
 """Ping-pong: GET /pingpong answers "pong N" (N = number of earlier requests) and
-GET /pings returns the current count as JSON for the Log output app."""
+GET /pings returns the current count as JSON for the Log output app.
+The count is kept in Postgres, so it survives restarts."""
 import json
 import os
 import signal
 import sys
-import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import psycopg
 
 # Python running as PID 1 in a container ignores SIGTERM unless a handler is set.
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 PORT = int(os.environ.get("PORT", "3000"))
+# The database connection is configured with the standard libpq env variables
+# PGHOST, PGPORT, PGUSER, PGPASSWORD and PGDATABASE; connect("") reads them.
 
-lock = threading.Lock()  # requests run in parallel threads
-counter = 0  # in memory: resets when the pod restarts
+
+def connect() -> psycopg.Connection:
+    return psycopg.connect("", autocommit=True, connect_timeout=5)
+
+
+def init_db() -> None:
+    """Create the table and its single row. Wait until the database accepts connections."""
+    while True:
+        try:
+            with connect() as conn:
+                conn.execute("CREATE TABLE IF NOT EXISTS pingpong (id INT PRIMARY KEY, count BIGINT NOT NULL)")
+                conn.execute("INSERT INTO pingpong (id, count) VALUES (1, 0) ON CONFLICT (id) DO NOTHING")
+            return
+        except psycopg.OperationalError as err:
+            print(f"Database not ready, retrying in 3 s: {err}".strip(), flush=True)
+            time.sleep(3)
+
+
+def next_pong() -> int:
+    # One atomic UPDATE: two parallel requests can never get the same number.
+    with connect() as conn:
+        return conn.execute("UPDATE pingpong SET count = count + 1 WHERE id = 1 RETURNING count - 1").fetchone()[0]
+
+
+def current_count() -> int:
+    with connect() as conn:
+        return conn.execute("SELECT count FROM pingpong WHERE id = 1").fetchone()[0]
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        global counter
-        if self.path == "/pingpong":
-            with lock:
-                body = f"pong {counter}\n".encode()
-                counter += 1
-            self.reply(body, "text/plain; charset=utf-8")
-        elif self.path == "/pings":
-            with lock:
-                body = json.dumps({"pongs": counter}).encode()
-            self.reply(body, "application/json")
-        else:
-            self.send_error(404)
+        try:
+            if self.path == "/pingpong":
+                self.reply(f"pong {next_pong()}\n".encode(), "text/plain; charset=utf-8")
+            elif self.path == "/pings":
+                self.reply(json.dumps({"pongs": current_count()}).encode(), "application/json")
+            else:
+                self.send_error(404)
+        except psycopg.Error as err:
+            print(f"Database error: {err}", flush=True)
+            self.send_error(503, "Database not available")
 
     def reply(self, body: bytes, content_type: str) -> None:
         self.send_response(200)
@@ -40,5 +68,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Server started in port {PORT}", flush=True)
+    init_db()
+    print(f"Server started in port {PORT}, count starts at {current_count()}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

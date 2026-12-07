@@ -2,6 +2,9 @@
 
 Each exercise has a GitHub release tagged with its number; the link points to the app directory in that release.
 
+Secrets (database passwords) are committed only as SOPS + age encrypted files (`*/secrets/*.enc.yaml`); the age private
+key is not in this repository. Apply them with `sops --decrypt <file> | kubectl apply -f -`.
+
 | Exercise | Title | Link |
 |---|---|---|
 | 1.1 | Getting started | [1.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.1/log_output) |
@@ -23,7 +26,7 @@ Each exercise has a GitHub release tagged with its number; the link points to th
 | 2.4 | The project, step 9 | [2.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.4/todo_app) |
 | 2.5 | Documentation and ConfigMaps | [2.5](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.5/log_output) |
 | 2.6 | The project, step 10 | [2.6](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.6/todo_app) |
-| 2.7 | Stateful applications | |
+| 2.7 | Stateful applications | [2.7](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.7/ping-pong) |
 | 2.8 | The project, step 11 | |
 | 2.9 | The project, step 12 | |
 | 2.10 | The project, step 13 | |
