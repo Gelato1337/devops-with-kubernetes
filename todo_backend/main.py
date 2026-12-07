@@ -1,7 +1,10 @@
 """Todo backend: stores the todos of the project in Postgres. GET /todos lists them, POST /todos adds one,
-PUT /todos/<id> updates one (marks it done).
+PUT /todos/<id> updates one (marks it done). Every created or updated todo is also published to NATS (4.6), where the
+broadcaster picks it up.
 GET /healthz answers 200 only while the database works (readiness probe).
 Every request and every todo sent to it is logged to stdout (collected by Loki in the cluster)."""
+import asyncio
+import json
 import logging
 import os
 import sys
@@ -9,6 +12,8 @@ import threading
 import time
 from contextlib import asynccontextmanager
 
+import anyio.from_thread
+import nats
 import psycopg
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -29,6 +34,8 @@ def require_env(name: str) -> str:
 
 PORT = int(require_env("PORT"))
 TODO_MAX_LENGTH = int(require_env("TODO_MAX_LENGTH"))
+NATS_URL = require_env("NATS_URL")  # e.g. nats://my-nats.nats:4222
+NATS_SUBJECT = require_env("NATS_SUBJECT")  # one subject per environment, e.g. todos.production
 LOGGED_CONTENT_MAX = 300  # a huge todo is cut in the log so that it cannot flood the logs
 # The database connection uses the standard libpq env variables, which psycopg reads by itself:
 # PGHOST, PGPORT, PGUSER, PGDATABASE (ConfigMap) and PGPASSWORD (Secret).
@@ -69,11 +76,46 @@ class TodoUpdate(BaseModel):
     done: bool
 
 
+nats_client = None  # set once the first connection to NATS works; nats-py reconnects by itself after that
+
+
+async def connect_nats() -> None:
+    """Connect to NATS in the background, so the backend works (without events) even while NATS is down."""
+    global nats_client
+    while True:
+        try:
+            nats_client = await nats.connect(NATS_URL, name="todo-backend", max_reconnect_attempts=-1,
+                                             connect_timeout=3)
+            print(f"Connected to NATS at {NATS_URL}, publishing to {NATS_SUBJECT}", flush=True)
+            return
+        except Exception as err:  # noqa: BLE001  (nats-py raises several kinds of errors here)
+            print(f"NATS not reachable at {NATS_URL}, retrying in 3 s: {err}", flush=True)
+            await asyncio.sleep(3)
+
+
+def publish(event: str, todo: dict) -> None:
+    """Publish a todo event to NATS. Called from the (sync) endpoints, which FastAPI runs in worker threads, so the
+    coroutine is handed to the event loop with anyio.from_thread.run. Core NATS is "at most once": if NATS is down,
+    the event is lost (the course allows a missing message, not a duplicate)."""
+    if nats_client is None or not nats_client.is_connected:
+        log.warning("nats_publish_skipped event=%s id=%d reason=not_connected", event, todo["id"])
+        return
+    data = json.dumps({"event": event, "todo": todo}).encode()
+    try:
+        anyio.from_thread.run(nats_client.publish, NATS_SUBJECT, data)
+    except Exception as err:  # noqa: BLE001
+        log.warning("nats_publish_failed event=%s id=%d error=%s", event, todo["id"], err)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     threading.Thread(target=init_db, daemon=True).start()
+    nats_task = asyncio.create_task(connect_nats())
     print(f"Server started in port {PORT}", flush=True)
     yield
+    nats_task.cancel()
+    if nats_client is not None:
+        await nats_client.drain()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -132,6 +174,7 @@ def create_todo(todo: NewTodo) -> dict:
         row = conn.execute("INSERT INTO todos (content) VALUES (%s) RETURNING id, content, done",
                            (todo.content,)).fetchone()
     log.info("todo_created id=%d length=%d content=%s", row["id"], length, shown(todo.content))
+    publish("created", row)
     return row
 
 
@@ -144,6 +187,7 @@ def update_todo(todo_id: int, update: TodoUpdate) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail=f"No todo with id {todo_id}")
     log.info("todo_updated id=%d done=%s content=%s", row["id"], str(row["done"]).lower(), shown(row["content"]))
+    publish("updated", row)
     return row
 
 

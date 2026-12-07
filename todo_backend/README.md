@@ -27,6 +27,11 @@ from an older version is upgraded in place and its todos count as not done. Sinc
 server starts at once and a background thread waits until the database accepts connections; until then `/healthz`
 answers 500 and the readinessProbe keeps the pod out of the Service.
 
+**Events to NATS (4.6):** every created or updated todo is also published to NATS, subject `NATS_SUBJECT`, as
+`{"event": "created" | "updated", "todo": {...}}`. The broadcaster (`../broadcaster`) sends them on to a chat. The
+connection to NATS is made in the background; while NATS is down the backend keeps working and logs
+`nats_publish_skipped` instead.
+
 Configuration: env variables only, all required (the code has no defaults and stops if one is missing).
 
 | Variable | Where it comes from | Value |
@@ -36,6 +41,8 @@ Configuration: env variables only, all required (the code has no defaults and st
 | `PGHOST`, `PGPORT` | ConfigMap `todo-backend-config` | `todo-postgres-svc`, `5432` |
 | `PGUSER`, `PGDATABASE` | ConfigMap `todo-backend-config` | `todo`, `todo` |
 | `PGPASSWORD` | Secret `todo-postgres` (key `POSTGRES_PASSWORD`) | encrypted in `secrets/` |
+| `NATS_URL` | ConfigMap `todo-backend-config` | `nats://my-nats.nats.svc.cluster.local:4222` |
+| `NATS_SUBJECT` | ConfigMap `todo-backend-config` | `todos.project` |
 
 The `PG*` names are the standard Postgres client variables; psycopg reads them by itself.
 
@@ -57,8 +64,8 @@ All in the namespace `project`.
 kubectl create namespace project            # once
 export SOPS_AGE_KEY_FILE=/path/to/key.txt   # the age private key, never in this repo
 sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
-docker build -t todo-backend:4.5 .
-k3d image import todo-backend:4.5 -c k3s-default
+docker build -t todo-backend:4.6 .
+k3d image import todo-backend:4.6 -c k3s-default
 kubectl apply -f manifests/
 kubectl get pods,pvc -n project
 kubectl logs -n project deploy/todo-backend-dep
@@ -74,9 +81,10 @@ kubectl run -n project -i --rm --restart=Never --image busybox:1.37 bb -- wget -
 ## Run locally
 
 ```sh
-docker build -t todo-backend:4.5 .
+docker build -t todo-backend:4.6 .
 docker run --rm -p 3001:3000 -e PORT=3000 -e TODO_MAX_LENGTH=140 -e PGHOST=host.docker.internal -e PGPORT=5432 -e PGUSER=todo \
-  -e PGDATABASE=todo -e PGPASSWORD=... todo-backend:4.5     # needs a Postgres reachable at PGHOST
+  -e PGDATABASE=todo -e PGPASSWORD=... -e NATS_URL=nats://host.docker.internal:4222 -e NATS_SUBJECT=todos.dev \
+  todo-backend:4.6     # needs a Postgres reachable at PGHOST (NATS optional: without it, events are skipped)
 curl -X POST -H 'Content-Type: application/json' -d '{"content":"Buy milk"}' localhost:3001/todos
 curl localhost:3001/todos
 curl -H 'Content-Type: application/json' -d "{\"content\":\"$(printf 'x%.0s' $(seq 141))\"}" localhost:3001/todos  # 400

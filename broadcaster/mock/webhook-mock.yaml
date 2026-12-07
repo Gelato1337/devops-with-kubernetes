@@ -1,0 +1,65 @@
+# A stand-in for Discord/Telegram, for testing the broadcaster without posting to a real chat: it answers 204 to every
+# POST and prints the body, one line per message. Not part of the app.
+#   kubectl apply -f mock/webhook-mock.yaml
+#   kubectl create secret generic broadcaster-webhook -n project --from-literal=WEBHOOK_URL=http://webhook-mock:8080/webhook
+#   kubectl logs -n project deploy/webhook-mock -f
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: project
+  name: webhook-mock-code
+data:
+  mock.py: |
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    count = 0
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            global count
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+            count += 1
+            print(f"#{count} {self.path} {body}", flush=True)
+            self.send_response(204)
+            self.end_headers()
+        def log_message(self, *args):
+            pass
+    print("webhook mock listening on 8080", flush=True)
+    HTTPServer(("0.0.0.0", 8080), H).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: project
+  name: webhook-mock
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webhook-mock
+  template:
+    metadata:
+      labels:
+        app: webhook-mock
+    spec:
+      containers:
+        - name: mock
+          image: python:3.12-slim
+          command: ["python", "-u", "/app/mock.py"]
+          volumeMounts:
+            - name: code
+              mountPath: /app
+      volumes:
+        - name: code
+          configMap:
+            name: webhook-mock-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: project
+  name: webhook-mock
+spec:
+  selector:
+    app: webhook-mock
+  ports:
+    - port: 8080
+      targetPort: 8080
