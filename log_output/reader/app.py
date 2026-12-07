@@ -1,5 +1,5 @@
-"""Log output reader: at GET / serve the latest line of the shared log file
-and the Ping-pong request count, asked from the Ping-pong app over HTTP."""
+"""Log output reader: at GET / serve the content of a config file, the env variable MESSAGE,
+the latest line of the shared log file and the Ping-pong request count (asked from Ping-pong over HTTP)."""
 import json
 import os
 import signal
@@ -14,6 +14,17 @@ PORT = int(os.environ.get("PORT", "3000"))
 LOG_FILE = os.environ.get("LOG_FILE", "/usr/src/app/files/log.txt")
 # Kubernetes DNS: the Service name resolves to the Ping-pong Service's cluster IP.
 PINGPONG_URL = os.environ.get("PINGPONG_URL", "http://ping-pong-svc:2345/pings")
+INFO_FILE = os.environ.get("INFO_FILE", "/usr/src/app/config/information.txt")  # from a ConfigMap
+MESSAGE = os.environ.get("MESSAGE", "")  # from a ConfigMap
+
+
+def info_file_content() -> str:
+    # Read on every request: a mounted ConfigMap file is updated in place when the ConfigMap changes.
+    try:
+        with open(INFO_FILE) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return "(no file)"
 
 
 def latest_line() -> str:
@@ -39,7 +50,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/":
             self.send_error(404)
             return
-        body = f"{latest_line()}.\nPing / Pongs: {pingpong_count()}\n".encode()
+        body = (
+            f"file content: {info_file_content()}\n"
+            f"env variable: MESSAGE={MESSAGE}\n"
+            f"{latest_line()}.\n"
+            f"Ping / Pongs: {pingpong_count()}\n"
+        ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

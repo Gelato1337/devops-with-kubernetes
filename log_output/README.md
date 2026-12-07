@@ -4,10 +4,13 @@ Two containers in one pod, sharing an `emptyDir` volume mounted at `/usr/src/app
 
 - `writer/` generates a random string (UUID) on startup and appends `<timestamp>: <random string>` to
   `files/log.txt` every 5 seconds (and prints the same line to stdout).
-- `reader/` serves at `GET /` the latest line of that file and the Ping-pong request count, which it asks from the
+- `reader/` serves at `GET /` the content of `information.txt` and the env variable `MESSAGE` (both from the ConfigMap
+  `log-output-config`), the latest line of that file, and the Ping-pong request count, which it asks from the
   Ping-pong app over HTTP (`PINGPONG_URL`, default `http://ping-pong-svc:2345/pings`), e.g.
 
   ```
+  file content: this text is from file
+  env variable: MESSAGE=hello world
   2026-12-07T20:26:25.357Z: 9ca03d5e-e63f-44ec-a40d-4a2c49fd5eb8.
   Ping / Pongs: 3
   ```
@@ -18,7 +21,7 @@ Two containers in one pod, sharing an `emptyDir` volume mounted at `/usr/src/app
 
 ```sh
 docker build -t log-output-writer:1.10 writer/
-docker build -t log-output-reader:2.1 reader/
+docker build -t log-output-reader:2.5 reader/
 ```
 
 ## Deploy to the k3d cluster
@@ -34,7 +37,7 @@ All objects are in the namespace `exercises` (set in each manifest's `metadata.n
 
 ```sh
 kubectl create namespace exercises      # once
-k3d image import log-output-writer:1.10 log-output-reader:2.1 -c k3s-default
+k3d image import log-output-writer:1.10 log-output-reader:2.5 -c k3s-default
 kubectl apply -f manifests/
 kubectl apply -f ../ping-pong/manifests/
 kubectl get all,ing -n exercises
@@ -43,6 +46,8 @@ curl localhost:8081/pingpong
 curl localhost:8081    # through the Ingress
 ```
 
-Manifests: `deployment.yaml`, `service.yaml` (ClusterIP, port 2345 -> 3000 of the reader), `ingress.yaml`.
+Manifests: `configmap.yaml` (`log-output-config`: the file `information.txt` and the value `MESSAGE`),
+`deployment.yaml` (mounts `information.txt` at `/usr/src/app/config/`, sets `MESSAGE` with `configMapKeyRef`),
+`service.yaml` (ClusterIP, port 2345 -> 3000 of the reader), `ingress.yaml`.
 The Ingress is shared with the Ping-pong app (`../ping-pong`): `/pingpong` goes to `ping-pong-svc`, everything else
 to `log-output-svc`.
