@@ -1,33 +1,59 @@
 # Todo app (course project)
 
-A FastAPI web server that serves a simple HTML page at `/`. It prints `Server started in port NNNN` on startup.
-The port is chosen with the environment variable `PORT` (default 3000).
+A FastAPI web server. It prints `Server started in port NNNN` on startup.
+
+- `GET /` serves the HTML page.
+- `GET /image` serves a random image from [Lorem Picsum](https://picsum.photos/1200). The image is cached in
+  `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
+  image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
+  image survives container crashes and pod restarts.
+
+Environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `3000` | port to listen on |
+| `CACHE_DIR` | `/usr/src/app/files` | where `image.jpg` and `image-meta.json` are kept |
+| `IMAGE_URL` | `https://picsum.photos/1200` | image source |
+| `IMAGE_TTL_SECONDS` | `600` | how long one image is kept |
 
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:1.5 .
-docker run --rm -e PORT=8000 -p 8000:8000 todo-app:1.5
+docker build -t todo-app:1.12 .
+docker run --rm -p 3000:3000 -e IMAGE_TTL_SECONDS=10 todo-app:1.12   # short TTL for testing
+# open http://localhost:3000
 ```
 
 ## Deploy to the k3d cluster
 
 On a real setup the image would be pushed to Docker Hub; here it is imported into the k3d nodes.
 
+The cluster must be created with `k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`.
+The PersistentVolume and claim for the image cache are in `../volumes/`.
+
 ```sh
-k3d image import todo-app:1.5 -c k3s-default
+docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
+kubectl apply -f ../volumes/
+k3d image import todo-app:1.12 -c k3s-default
 kubectl apply -f manifests/
 kubectl logs deployment/todo-app-dep
 ```
 
-The port is set with the `PORT` env var in `manifests/deployment.yaml`.
-
-The app is exposed through an Ingress (`manifests/ingress.yaml`, path `/`) that routes to a ClusterIP service
-(`manifests/service.yaml`, port 2345 -> 3000). The cluster must be created with
-`k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`; host port 8081 reaches the
-Traefik ingress controller. The Ingress has the host rule `todo.localhost` so that the project can run side by side
-with the Log output app (which owns plain `localhost:8081/`): open http://todo.localhost:8081
+Manifests: `deployment.yaml` (mounts claim `todo-app-claim` at `/usr/src/app/files`), `service.yaml` (ClusterIP,
+port 2345 -> 3000), `ingress.yaml`. The Ingress has the host rule `todo.localhost` so that the project can run side by
+side with the Log output app (which owns plain `localhost:8081/`): open http://todo.localhost:8081
 (`*.localhost` resolves to 127.0.0.1; if your browser does not, use `curl -H 'Host: todo.localhost' localhost:8081`).
+
+### Testing the image cache
+
+```sh
+curl -s todo.localhost:8081/image | md5                 # note the hash
+kubectl exec deploy/todo-app-dep -- sh -c 'kill 1'      # crash the container (RESTARTS goes to 1)
+kubectl delete pod -l app=todo-app                      # or replace the whole pod
+curl -s todo.localhost:8081/image | md5                 # same hash: the image came from the volume
+kubectl logs deployment/todo-app-dep                    # "Fetched a new image" only when it really fetched
+```
 
 For debugging, a port-forward also works (stop it with Ctrl+C afterwards):
 
