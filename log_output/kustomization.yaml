@@ -14,7 +14,7 @@ resources:
 images:
 - name: log-output-reader
   newName: ghcr.io/gelato1337/log-output-reader
-  newTag: 994af9d7478b7f55088a14658f3f2fc9700fe70e
+  newTag: 6254ba8f54dcae5d5d40fd4459cf7da1186c9aaf
 - name: log-output-writer
   newName: ghcr.io/gelato1337/log-output-writer
-  newTag: 994af9d7478b7f55088a14658f3f2fc9700fe70e
+  newTag: 6254ba8f54dcae5d5d40fd4459cf7da1186c9aaf
