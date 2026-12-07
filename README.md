@@ -16,7 +16,7 @@ Each exercise has a GitHub release tagged with its number; the link points to th
 | 1.10 | Even more services | [1.10](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.10/log_output) |
 | 1.11 | Persisting data | [1.11](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.11/log_output) |
 | 1.12 | The project, step 6 | [1.12](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.12/todo_app) |
-| 1.13 | The project, step 7 | |
+| 1.13 | The project, step 7 | [1.13](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.13/todo_app) |
 | 2.1 | Connecting pods | |
 | 2.2 | The project, step 8 | |
 | 2.3 | Keep them separated | |

@@ -2,7 +2,9 @@
 
 A FastAPI web server. It prints `Server started in port NNNN` on startup.
 
-- `GET /` serves the HTML page.
+- `GET /` serves the HTML page: the image, an input field for a new todo (at most 140 characters, enforced with
+  `maxlength` and shown with a counter), a Send button (does not send anything yet) and a list of hardcoded todos
+  (`TODOS` in `main.py`).
 - `GET /image` serves a random image from [Lorem Picsum](https://picsum.photos/1200). The image is cached in
   `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
   image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
@@ -20,8 +22,8 @@ Environment variables:
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:1.12 .
-docker run --rm -p 3000:3000 -e IMAGE_TTL_SECONDS=10 todo-app:1.12   # short TTL for testing
+docker build -t todo-app:1.13 .
+docker run --rm -p 3000:3000 -e IMAGE_TTL_SECONDS=10 todo-app:1.13   # short TTL for testing
 # open http://localhost:3000
 ```
 
@@ -35,7 +37,7 @@ The PersistentVolume and claim for the image cache are in `../volumes/`.
 ```sh
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
-k3d image import todo-app:1.12 -c k3s-default
+k3d image import todo-app:1.13 -c k3s-default
 kubectl apply -f manifests/
 kubectl logs deployment/todo-app-dep
 ```

@@ -1,4 +1,5 @@
 """Todo app (the course project)."""
+import html
 import json
 import os
 import threading
@@ -20,20 +21,55 @@ IMAGE_FILE = CACHE_DIR / "image.jpg"
 META_FILE = CACHE_DIR / "image-meta.json"
 image_lock = threading.Lock()  # one request at a time decides whether to fetch
 
+TODO_MAX_LENGTH = 140
+
+# Hardcoded for now; storing todos comes in a later exercise.
+TODOS = [
+    "Learn JavaScript",
+    "Learn React",
+    "Build a project",
+]
+
 INDEX_HTML = """<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <title>Todo app</title>
     <style>
-      body { font-family: sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
-      img { width: 100%; height: auto; }
+      body {{ font-family: sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }}
+      img {{ width: 100%; height: auto; }}
+      form {{ display: flex; gap: 0.5rem; margin-top: 1rem; }}
+      input {{ flex: 1; padding: 0.4rem; }}
+      #counter {{ font-size: 0.85rem; color: #555; }}
     </style>
   </head>
   <body>
     <h1>The project App</h1>
     <img src="/image" alt="Random image from Lorem Picsum, changes every 10 minutes">
+
+    <form id="todo-form">
+      <input id="todo-input" name="todo" type="text" maxlength="{max_length}" required
+             placeholder="What needs to be done?" aria-label="New todo">
+      <button type="submit">Send</button>
+    </form>
+    <div id="counter">0/{max_length}</div>
+
+    <ul>
+{todo_items}
+    </ul>
+
     <p>DevOps with Kubernetes 2026</p>
+
+    <script>
+      // maxlength already stops typing past {max_length} characters; this only shows the count.
+      const input = document.getElementById("todo-input");
+      const counter = document.getElementById("counter");
+      input.addEventListener("input", () => {{
+        counter.textContent = input.value.length + "/{max_length}";
+      }});
+      // The button does not send anything yet.
+      document.getElementById("todo-form").addEventListener("submit", (e) => e.preventDefault());
+    </script>
   </body>
 </html>
 """
@@ -92,7 +128,8 @@ app = FastAPI(lifespan=lifespan)
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
-    return INDEX_HTML
+    todo_items = "\n".join(f"      <li>{html.escape(todo)}</li>" for todo in TODOS)
+    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items)
 
 
 @app.get("/image")
