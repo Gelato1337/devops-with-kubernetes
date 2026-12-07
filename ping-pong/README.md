@@ -25,7 +25,8 @@ becomes `1/1` by itself. There is no livenessProbe: restarting Ping-pong would n
 
 ```sh
 kubectl delete -n exercises statefulset/postgres-ss deploy/ping-pong-dep deploy/log-output-dep   # the PVC (data) stays
-kubectl apply -f manifests/deployment.yaml -f manifests/service.yaml -f ../log_output/manifests/
+kubectl apply -f manifests/deployment.yaml -f manifests/service.yaml -f ../log_output/manifests/   # (tag 4.1; since
+#   4.4 the file is manifests/rollout.yaml + manifests/analysistemplate.yaml)
 kubectl get po -n exercises          # log-output 1/2, ping-pong 0/1
 kubectl apply -f manifests/postgres.yaml
 kubectl get po -n exercises -w       # after ~10 s: log-output 2/2, ping-pong 1/1
@@ -34,6 +35,48 @@ kubectl get po -n exercises -w       # after ~10 s: log-output 2/2, ping-pong 1/
 Configuration (env): `PORT` (default 3000) and the standard Postgres client variables `PGHOST`, `PGPORT`, `PGUSER`,
 `PGDATABASE`, `PGPASSWORD`, which psycopg reads by itself.
 
+## Canary releases with Argo Rollouts (4.4)
+
+Since 4.4 Ping-pong is not a Deployment but an Argo Rollouts **Rollout** (`manifests/rollout.yaml`) with a canary
+strategy: on an update, 1 of the 2 pods gets the new version (`setWeight: 50`), then the **AnalysisTemplate**
+`cpu-usage` (`manifests/analysistemplate.yaml`) asks Prometheus every 30 s, 10 times (5 minutes):
+
+```promql
+scalar(sum(rate(container_cpu_usage_seconds_total{namespace="exercises", container!="", container!="POD"}[2m])))
+```
+
+= CPU cores used by all containers of the namespace. The analysis succeeds while the result is `< 0.1` (100m; the
+namespace idles at ~0.01–0.02). The first measurement over the limit fails the analysis (`failureLimit: 0`), and the
+rollout is **aborted**: the canary pod is removed and the old version keeps running. After a successful analysis the
+rest of the pods are updated.
+
+Prometheus is the one of `../monitoring` (`prom-prometheus-server.monitoring`); the Argo Rollouts controller and the
+kubectl plugin are installed as in the material:
+
+```sh
+kubectl create namespace argo-rollouts
+kubectl apply --server-side -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.10.2/install.yaml
+# kubectl plugin: kubectl-argo-rollouts-darwin-arm64 from the same release, saved as kubectl-argo-rollouts on PATH
+kubectl delete -n exercises deploy/ping-pong-dep       # the old Deployment, if it is still there
+kubectl apply -f manifests/analysistemplate.yaml -f manifests/rollout.yaml
+```
+
+Test (an "update" = a new image tag; `ping-pong:4.4` is the same image as 4.1 with another tag):
+
+```sh
+docker tag ping-pong:4.1 ping-pong:4.4 && k3d image import ping-pong:4.4 -c k3s-default
+kubectl argo rollouts set image ping-pong-rollout -n exercises ping-pong=ping-pong:4.4
+kubectl argo rollouts get rollout ping-pong-rollout -n exercises -w    # canary + AnalysisRun, ~5.5 min to Healthy
+# limit too low: the update must not go through
+kubectl patch analysistemplate cpu-usage -n exercises --type json \
+  -p '[{"op":"replace","path":"/spec/metrics/0/successCondition","value":"result < 0.001"}]'
+kubectl argo rollouts set image ping-pong-rollout -n exercises ping-pong=ping-pong:4.1
+kubectl argo rollouts get rollout ping-pong-rollout -n exercises -w    # AnalysisRun Failed -> Degraded, stable kept
+kubectl get analysisrun -n exercises
+kubectl apply -f manifests/analysistemplate.yaml       # back to 0.1
+kubectl argo rollouts retry rollout ping-pong-rollout -n exercises   # try the aborted update again
+```
+
 ## Manifests
 
 All in the namespace `exercises`.
@@ -41,7 +84,8 @@ All in the namespace `exercises`.
 | File | What |
 |---|---|
 | `manifests/postgres.yaml` | headless Service `postgres-svc` + StatefulSet `postgres-ss` (1 replica, `postgres:18.7-alpine`, 100 Mi volume from k3s' `local-path` class through `volumeClaimTemplates`) |
-| `manifests/deployment.yaml` | Ping-pong; `PG*` env, password from the Secret, readiness probe on `/healthz` |
+| `manifests/rollout.yaml` | Ping-pong as an Argo Rollouts `Rollout` (canary, 2 replicas; was `deployment.yaml` until 4.3); `PG*` env, password from the Secret, readiness probe on `/healthz` |
+| `manifests/analysistemplate.yaml` | `AnalysisTemplate` `cpu-usage`: the canary check, CPU usage of the namespace from Prometheus (4.4) |
 | `manifests/service.yaml` | ClusterIP `ping-pong-svc`, port 2345 -> 3000 |
 | `secrets/postgres-secret.enc.yaml` | Secret `ping-pong-postgres` (`POSTGRES_PASSWORD`), **encrypted with SOPS + age** |
 

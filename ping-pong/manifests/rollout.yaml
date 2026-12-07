@@ -1,13 +1,25 @@
-apiVersion: apps/v1
-kind: Deployment
+# Ping-pong as an Argo Rollouts "Rollout" instead of a Deployment (4.4): the same pod template, but an update is a
+# canary release. Half of the pods get the new version, then the AnalysisTemplate "cpu-usage" watches the CPU usage of
+# the whole namespace for 5 minutes. If it goes over the limit, the rollout is aborted and the old version stays.
+# Needs the Argo Rollouts controller (see ../README.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   namespace: exercises
-  name: ping-pong-dep
+  name: ping-pong-rollout
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: ping-pong
+  strategy:
+    canary:
+      steps:
+        - setWeight: 50 # 1 of the 2 pods runs the new version
+        - analysis: # blocks until the analysis is done; a failed analysis aborts the rollout
+            templates:
+              - templateName: cpu-usage
+        # after a successful analysis the remaining pods are updated
   template:
     metadata:
       labels:

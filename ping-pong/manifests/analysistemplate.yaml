@@ -1,0 +1,27 @@
+# Canary analysis for Ping-pong (4.4): the CPU usage rate summed over every container in the namespace exercises.
+# Measured every 30 s, 10 times = 5 minutes. One measurement over the limit fails the analysis, and Argo Rollouts
+# aborts the update (the canary pods are removed, the old version keeps running).
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  namespace: exercises
+  name: cpu-usage
+spec:
+  metrics:
+    - name: namespace-cpu-usage
+      interval: 30s
+      count: 10 # 10 x 30 s = 5 minutes
+      failureLimit: 0 # the first failed measurement fails the whole analysis
+      # CPU cores used by the namespace (0.1 = 100m). Idle the namespace uses ~0.01-0.02 (Ping-pong, Log output,
+      # Postgres); 0.1 leaves room for normal traffic and a starting pod, but catches a version that burns CPU.
+      successCondition: result < 0.1
+      provider:
+        prometheus:
+          # the Prometheus of ../../monitoring (Helm release "prom"), found through cluster DNS
+          address: http://prom-prometheus-server.monitoring.svc.cluster.local:80
+          # container!="": cAdvisor also reports a per-pod total with an empty container label; leave it out so
+          # nothing is counted twice. The scrape interval is 1 min, so the rate needs a window of at least 2 min.
+          query: |
+            scalar(
+              sum(rate(container_cpu_usage_seconds_total{namespace="exercises", container!="", container!="POD"}[2m]))
+            )
