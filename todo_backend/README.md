@@ -75,3 +75,23 @@ curl -X POST -H 'Content-Type: application/json' -d '{"content":"Buy milk"}' loc
 curl localhost:3001/todos
 curl -H 'Content-Type: application/json' -d "{\"content\":\"$(printf 'x%.0s' $(seq 141))\"}" localhost:3001/todos  # 400
 ```
+
+## DBaaS vs DIY (exercise 3.9)
+
+The todos are in Postgres. On GKE there are two ways to run it: a **DBaaS** (Google Cloud SQL for PostgreSQL) or
+**DIY**: our own Postgres StatefulSet with a PersistentVolumeClaim, for which GKE creates a Compute Engine persistent
+disk (what this project and Ping-pong already do).
+
+| | DBaaS: Cloud SQL | DIY: Postgres StatefulSet + PVC |
+|---|---|---|
+| **Work to set up** | Create the instance, database and user (`gcloud sql instances create ...`, several minutes). Connecting from GKE is the hard part: private IP needs VPC peering (Private Service Access), or the Cloud SQL Auth Proxy as a sidecar plus a Google service account and Workload Identity. Manifests change (no StatefulSet; the backend gets a new host or a proxy). | Already done: the same StatefulSet as on k3d; on GKE only the storage class line is removed. One `kubectl apply`. |
+| **Cost to start** | A separate, always-on instance: the smallest shared-core one is roughly $10/month, real (dedicated-core) ones several times more, high availability doubles it. Storage and backups are billed on top. Every extra environment (e.g. one per branch) needs an instance or a database in a shared one. | Runs on nodes we already pay for; the only new item is the disk. Ping-pong's 100 Mi claim got a 1 GB pd-balanced disk: about $0.10/month. It does use node CPU and memory, which on small nodes can force a bigger cluster. |
+| **Maintenance** | Google patches the OS and Postgres (minor versions in a maintenance window), monitors the instance, can fail over to a standby (HA), and supports major-version upgrades in place. We still tune it and pay for idle capacity. | All ours: image updates, **major upgrades** (the `postgres` image does not upgrade an old data directory; it needs `pg_upgrade` or dump and restore), monitoring, disk growth (PVC expansion works on `standard-rwo`), tuning. The disk is zonal: if the zone or the node has trouble, the pod waits until the disk can be attached again. |
+| **Backups** | Automated daily backups (7 kept by default) and point-in-time recovery from the write-ahead log are switches in the instance settings; restoring is one command or a few clicks. Tested by Google, but they live in the same cloud account. | We build them: a CronJob running `pg_dump` to a Cloud Storage bucket, and/or CSI `VolumeSnapshot`s of the disk. Retention, encryption, alerting on failed jobs and **restore tests** are our work. Flexible and cheap, but easy to get wrong silently. |
+| **Portability, control** | Google-specific provisioning and connection setup; only the Postgres versions and extensions Cloud SQL offers; no superuser. | The same YAML runs on k3d, GKE or any cluster; any Postgres version, extension or setting. |
+
+**Summary.** DIY is cheaper and quicker to start, and it is enough for this course project and other small or
+throwaway environments, where losing a day of todos is acceptable. Cloud SQL costs more and takes more work on day
+one (mostly networking and identity), but it moves the recurring, risky work (upgrades, failover and above all
+backups and restores) to Google. For data that matters, that is usually worth it, unless the team already has the
+skills and tooling to run databases themselves, or rules and costs require staying independent of the provider.

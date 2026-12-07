@@ -38,7 +38,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 3.6 | The project, step 15 | |
 | 3.7 | The project, step 16 | |
 | 3.8 | The project, step 17 | |
-| 3.9 | DBaaS vs DIY | |
+| 3.9 | DBaaS vs DIY | [3.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.9/todo_backend) |
 | 3.10 | The project, step 18 | |
 | 3.11 | The project, step 19 | |
 | 3.12 | The project, step 20 | |
