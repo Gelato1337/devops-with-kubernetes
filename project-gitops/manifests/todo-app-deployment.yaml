@@ -1,7 +1,6 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  namespace: project
   name: todo-app-dep
 spec:
   replicas: 1
@@ -16,11 +15,10 @@ spec:
       volumes:
         - name: image-cache
           persistentVolumeClaim:
-            claimName: todo-app-claim # defined in ../../volumes/
+            claimName: todo-app-claim # todo-app-pvc.yaml
       containers:
         - name: todo-app
-          image: todo-app:4.5
-          imagePullPolicy: IfNotPresent
+          image: todo-app # placeholder: kustomization.yaml sets the real image
           # Ready (gets traffic) only when the app is healthy and the backend is connected to the database (4.2).
           readinessProbe:
             initialDelaySeconds: 5
@@ -42,4 +40,4 @@ spec:
                 name: todo-app-config
           volumeMounts:
             - name: image-cache
-              mountPath: /usr/src/app/files # = CACHE_DIR in configmap.yaml
+              mountPath: /usr/src/app/files # = CACHE_DIR in todo-app-configmap.yaml

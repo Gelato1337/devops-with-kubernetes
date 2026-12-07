@@ -1,0 +1,22 @@
+# The whole project as one Kustomize configuration: what ArgoCD deploys (4.8, GitOps).
+#   kubectl kustomize project-gitops      # show the result
+# Not in here (applied by hand, outside ArgoCD): the Secrets todo-postgres and broadcaster-webhook, and NATS (Helm).
+# The manifests only name the images (todo-app, ...); the workflow ../.github/workflows/project-gitops.yaml builds
+# them and writes the tags below with `kustomize edit set image`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: project
+resources:
+  - manifests/todo-app-configmap.yaml
+  - manifests/todo-app-pvc.yaml
+  - manifests/todo-app-deployment.yaml
+  - manifests/todo-app-service.yaml
+  - manifests/todo-app-ingress.yaml
+  - manifests/todo-backend-configmap.yaml
+  - manifests/todo-backend-deployment.yaml
+  - manifests/todo-backend-service.yaml
+  - manifests/postgres.yaml
+  - manifests/wiki-todo-configmap.yaml
+  - manifests/wiki-todo-cronjob.yaml
+  - manifests/broadcaster-configmap.yaml
+  - manifests/broadcaster-deployment.yaml

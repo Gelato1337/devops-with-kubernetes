@@ -1,5 +1,9 @@
 # Random Wikipedia todo (CronJob)
 
+> **Since 4.8** the project's Kubernetes manifests (this app's included) are in `../project-gitops/` and ArgoCD deploys
+> them (GitOps). The `manifests/` paths and `kubectl apply` commands below describe the setup up to 4.7 (see the tag
+> `4.7`).
+
 Once an hour, a Kubernetes CronJob runs `wiki_todo.py`, which
 
 1. asks `https://en.wikipedia.org/wiki/Special:Random` for a random article **without following the redirect**, and

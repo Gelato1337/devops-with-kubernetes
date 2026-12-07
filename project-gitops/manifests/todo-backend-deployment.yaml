@@ -1,7 +1,6 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  namespace: project
   name: todo-backend-dep
 spec:
   replicas: 1
@@ -15,8 +14,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:4.6
-          imagePullPolicy: IfNotPresent
+          image: todo-backend # placeholder: kustomization.yaml sets the real image
           # Ready only while the database answers (4.2). No livenessProbe: a restart would not fix the database.
           readinessProbe:
             initialDelaySeconds: 5

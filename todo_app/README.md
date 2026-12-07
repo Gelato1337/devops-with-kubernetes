@@ -1,5 +1,9 @@
 # Todo app (course project)
 
+> **Since 4.8** the project's Kubernetes manifests (this app's included) are in `../project-gitops/` and ArgoCD deploys
+> them (GitOps). The `manifests/` paths and `kubectl apply` commands below describe the setup up to 4.7 (see the tag
+> `4.7`).
+
 A FastAPI web server. It prints `Server started in port NNNN` on startup.
 
 - `GET /` serves the HTML page: the image, a form for a new todo (at most `TODO_MAX_LENGTH` = 140 characters,

@@ -1,7 +1,6 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  namespace: project
   name: wiki-todo-cronjob
 spec:
   schedule: "0 * * * *" # every hour, on the hour (cluster time zone: UTC)
@@ -16,8 +15,7 @@ spec:
           restartPolicy: Never # a failed run gets a new pod, so its logs stay readable
           containers:
             - name: wiki-todo
-              image: wiki-todo:2.9
-              imagePullPolicy: IfNotPresent
+              image: wiki-todo # placeholder: kustomization.yaml sets the real image
               envFrom:
                 - configMapRef:
                     name: wiki-todo-config

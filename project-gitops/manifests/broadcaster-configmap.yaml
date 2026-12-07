@@ -1,8 +1,7 @@
-# All settings of the broadcaster, except the webhook URL (a Secret, see ../README.md). The code has no defaults.
+# All settings of the broadcaster, except the webhook URL (a Secret, see ../../broadcaster/README.md). The code has no defaults.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  namespace: project
   name: broadcaster-config
 data:
   NATS_URL: nats://my-nats.nats.svc.cluster.local:4222

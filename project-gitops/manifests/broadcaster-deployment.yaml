@@ -1,10 +1,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  namespace: project
   name: broadcaster-dep
 spec:
-  replicas: 2 # tested with 6 (see ../README.md); the NATS queue group keeps messages from being sent twice
+  replicas: 2 # tested with 6 (see ../../broadcaster/README.md); the NATS queue group keeps messages from being sent twice
   selector:
     matchLabels:
       app: broadcaster
@@ -15,8 +14,7 @@ spec:
     spec:
       containers:
         - name: broadcaster
-          image: broadcaster:4.6
-          imagePullPolicy: IfNotPresent
+          image: broadcaster # placeholder: kustomization.yaml sets the real image
           resources:
             requests:
               cpu: 5m
