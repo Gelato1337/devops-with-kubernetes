@@ -1,0 +1,21 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: wiki-todo-cronjob
+spec:
+  schedule: "0 * * * *" # every hour, on the hour (UTC)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: wiki-todo
+              image: wiki-todo # placeholder: kustomization.yaml sets the real image
+              envFrom:
+                - configMapRef:
+                    name: wiki-todo-config

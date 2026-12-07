@@ -1,0 +1,28 @@
+# The project (todo app + todo backend + Postgres + the Wikipedia CronJob) on GKE.
+#   kubectl kustomize .   # show the result
+#   kubectl apply -k .    # deploy it
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: project # every resource below goes here
+resources:
+  - manifests/todo-app-configmap.yaml
+  - manifests/todo-app-pvc.yaml
+  - manifests/todo-app-deployment.yaml
+  - manifests/todo-app-service.yaml
+  - manifests/todo-backend-configmap.yaml
+  - manifests/todo-backend-deployment.yaml
+  - manifests/todo-backend-service.yaml
+  - manifests/postgres.yaml
+  - manifests/wiki-todo-configmap.yaml
+  - manifests/wiki-todo-cronjob.yaml
+# The deployments name only todo-app, todo-backend and wiki-todo; Kustomize puts the real images in their place.
+images:
+  - name: todo-app
+    newName: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/todo-app
+    newTag: "2.10"
+  - name: todo-backend
+    newName: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/todo-backend
+    newTag: "2.10"
+  - name: wiki-todo
+    newName: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/wiki-todo
+    newTag: "2.9"

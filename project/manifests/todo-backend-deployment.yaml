@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-backend-dep
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-backend
+  template:
+    metadata:
+      labels:
+        app: todo-backend
+    spec:
+      containers:
+        - name: todo-backend
+          image: todo-backend # placeholder: kustomization.yaml sets the real image
+          envFrom:
+            - configMapRef:
+                name: todo-backend-config
+          env:
+            - name: PGPASSWORD # from the Secret todo-postgres (not in this kustomization, see ../README.md)
+              valueFrom:
+                secretKeyRef:
+                  name: todo-postgres
+                  key: POSTGRES_PASSWORD

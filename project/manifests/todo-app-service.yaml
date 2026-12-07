@@ -1,0 +1,13 @@
+# The only way in from outside: GKE creates a network (L4) load balancer with an external IP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app-svc
+spec:
+  type: LoadBalancer
+  selector:
+    app: todo-app
+  ports:
+    - port: 80 # http://<EXTERNAL-IP>/
+      protocol: TCP
+      targetPort: 3000 # PORT in todo-app-configmap.yaml

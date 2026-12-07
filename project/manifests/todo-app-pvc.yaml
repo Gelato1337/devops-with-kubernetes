@@ -1,0 +1,11 @@
+# Image cache of the todo app. No storageClassName: GKE's default class (standard-rwo) creates a persistent disk.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: todo-app-claim
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi # the smallest disk GKE makes

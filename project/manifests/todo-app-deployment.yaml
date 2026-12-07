@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-dep
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-app
+  template:
+    metadata:
+      labels:
+        app: todo-app
+    spec:
+      volumes:
+        - name: image-cache
+          persistentVolumeClaim:
+            claimName: todo-app-claim # todo-app-pvc.yaml
+      containers:
+        - name: todo-app
+          image: todo-app # placeholder: kustomization.yaml sets the real image
+          envFrom: # every key of the ConfigMap becomes an env variable
+            - configMapRef:
+                name: todo-app-config
+          volumeMounts:
+            - name: image-cache
+              mountPath: /usr/src/app/files # = CACHE_DIR in todo-app-configmap.yaml
