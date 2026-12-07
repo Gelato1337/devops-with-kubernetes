@@ -59,4 +59,13 @@ git switch -c feature-x && git commit ... && git push -u origin feature-x
 kubectl get svc -n feature-x todo-app-svc        # the branch environment's EXTERNAL-IP
 ```
 
+Deleting the branch deletes its environment: `../.github/workflows/delete-environment.yaml` runs on GitHub's
+`delete` event and runs `kubectl delete namespace <branch>` (never `main`/`project` or system namespaces). The
+namespace takes its load balancer and disks with it. The branch's images stay in Artifact Registry.
+
+```sh
+git push origin --delete feature-x
+kubectl get namespaces                           # feature-x is Terminating, then gone
+```
+
 The todo app's Deployment uses `strategy: Recreate`, because its image cache is a ReadWriteOnce disk.

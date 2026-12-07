@@ -1,0 +1,45 @@
+# When a branch is deleted, delete its environment (the namespace project.yaml deployed it to). Deleting the
+# namespace deletes everything in it, including the load balancer and the persistent disks.
+# GitHub runs delete-event workflows from the default branch, so this file must be on main.
+name: Delete branch environment
+
+on:
+  delete:
+
+permissions:
+  contents: read
+  id-token: write # for google-github-actions/auth (Workload Identity Federation)
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  GKE_CLUSTER: dwk-cluster
+  GKE_ZONE: europe-north1-b
+  NAMESPACE: ${{ github.event.ref }} # the deleted branch (github.ref_name would be the default branch here)
+
+jobs:
+  delete-environment:
+    name: Delete the namespace of the branch
+    # tags are deleted too (delete events cover both); main lives in the namespace project and is never removed here
+    if: github.event.ref_type == 'branch' && github.event.ref != 'main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: '${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}'
+          service_account: '${{ secrets.SERVICE_ACCOUNT }}'
+
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          cluster_name: '${{ env.GKE_CLUSTER }}'
+          project_id: '${{ env.PROJECT_ID }}'
+          location: '${{ env.GKE_ZONE }}'
+
+      - name: Delete the namespace
+        run: |-
+          case "$NAMESPACE" in
+            project|default|kube-*|gke-*|gmp-*) echo "Refusing to delete the namespace $NAMESPACE"; exit 1 ;;
+          esac
+          kubectl delete namespace "$NAMESPACE" --ignore-not-found --wait --timeout=10m
+          kubectl get namespaces
