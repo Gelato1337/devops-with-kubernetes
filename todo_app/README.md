@@ -25,7 +25,9 @@ The port is set with the `PORT` env var in `manifests/deployment.yaml`.
 The app is exposed through an Ingress (`manifests/ingress.yaml`, path `/`) that routes to a ClusterIP service
 (`manifests/service.yaml`, port 2345 -> 3000). The cluster must be created with
 `k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`; host port 8081 reaches the
-Traefik ingress controller, so the app is at http://localhost:8081.
+Traefik ingress controller. The Ingress has the host rule `todo.localhost` so that the project can run side by side
+with the Log output app (which owns plain `localhost:8081/`): open http://todo.localhost:8081
+(`*.localhost` resolves to 127.0.0.1; if your browser does not, use `curl -H 'Host: todo.localhost' localhost:8081`).
 
 For debugging, a port-forward also works (stop it with Ctrl+C afterwards):
 

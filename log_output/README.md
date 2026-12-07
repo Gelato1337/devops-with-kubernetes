@@ -27,4 +27,6 @@ kubectl logs -f deployment/log-output-dep
 curl localhost:8081    # through the Ingress
 ```
 
-Manifests: `deployment.yaml`, `service.yaml` (ClusterIP, port 2345 -> 3000), `ingress.yaml` (path `/` -> the service).
+Manifests: `deployment.yaml`, `service.yaml` (ClusterIP, port 2345 -> 3000), `ingress.yaml`.
+The Ingress is shared with the Ping-pong app (`../ping-pong`): `/pingpong` goes to `ping-pong-svc`, everything else
+to `log-output-svc`.

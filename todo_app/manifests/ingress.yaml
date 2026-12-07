@@ -4,7 +4,10 @@ metadata:
   name: todo-app-ingress
 spec:
   rules:
-    - http:
+    # Host rule so the project can run side by side with Log output (which owns plain localhost:8081/).
+    # *.localhost resolves to 127.0.0.1, so open http://todo.localhost:8081
+    - host: todo.localhost
+      http:
         paths:
           - path: /
             pathType: Prefix
