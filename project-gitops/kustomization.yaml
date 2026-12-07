@@ -23,13 +23,13 @@ resources:
 images:
 - name: broadcaster
   newName: ghcr.io/gelato1337/broadcaster
-  newTag: 57e9a85498ecdb62faaee50686af7fed11d28921
+  newTag: 7ebb822f953571189c6923f850c0413b16933b48
 - name: todo-app
   newName: ghcr.io/gelato1337/todo-app
-  newTag: 57e9a85498ecdb62faaee50686af7fed11d28921
+  newTag: 7ebb822f953571189c6923f850c0413b16933b48
 - name: todo-backend
   newName: ghcr.io/gelato1337/todo-backend
-  newTag: 57e9a85498ecdb62faaee50686af7fed11d28921
+  newTag: 7ebb822f953571189c6923f850c0413b16933b48
 - name: wiki-todo
   newName: ghcr.io/gelato1337/wiki-todo
-  newTag: 57e9a85498ecdb62faaee50686af7fed11d28921
+  newTag: 7ebb822f953571189c6923f850c0413b16933b48
