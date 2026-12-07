@@ -30,7 +30,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 2.8 | The project, step 11 | [2.8](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.8/todo_backend) |
 | 2.9 | The project, step 12 | [2.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.9/todo_cronjob) |
 | 2.10 | The project, step 13 | [2.10](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.10/todo_backend) |
-| 3.1 | Pingpong GKE | |
+| 3.1 | Pingpong GKE | [3.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.1/ping-pong) |
 | 3.2 | Back to Ingress | |
 | 3.3 | To the Gateway | |
 | 3.4 | Rewritten routing | |

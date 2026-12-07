@@ -57,6 +57,49 @@ Calling the Service from inside the cluster with a throwaway debugging pod:
 kubectl run -n exercises -i --rm --restart=Never --image busybox:1.37 bb -- wget -qO - http://ping-pong-svc:2345/pings
 ```
 
+## Deploy to GKE (chapter 4)
+
+The GKE versions of the manifests are in `manifests/gke/`, separate from the local ones, so `kubectl apply -f
+manifests/` (not recursive, it skips the subfolder) still deploys the k3d version unchanged. Differences:
+
+| File | Local (`manifests/`) | GKE (`manifests/gke/`) |
+|---|---|---|
+| `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | the same code built for amd64 and pulled from Artifact Registry |
+| `postgres.yaml` | `storageClassName: local-path` (k3s) | no storage class: GKE's default class creates a Compute Engine persistent disk |
+| `service.yaml` | ClusterIP, reached through the shared Ingress | `type: LoadBalancer`, port 80: Google creates an L4 load balancer with an external IP |
+
+The images are built for `linux/amd64` (GKE nodes) on an arm64 Mac and pushed to the Artifact Registry repository
+`europe-north1-docker.pkg.dev/<project>/dwk`:
+
+```sh
+R=europe-north1-docker.pkg.dev/<project>/dwk
+gcloud auth configure-docker europe-north1-docker.pkg.dev       # once
+docker buildx build --platform linux/amd64 --load -t $R/ping-pong:2.7 .
+docker push $R/ping-pong:2.7
+```
+
+The nodes pull as the project's default Compute Engine service account, which in new projects has no roles, so the
+first pull failed with `403 Forbidden`. It was given read access to this one repository:
+
+```sh
+gcloud artifacts repositories add-iam-policy-binding dwk --location=europe-north1 \
+  --member=serviceAccount:<project number>-compute@developer.gserviceaccount.com --role=roles/artifactregistry.reader
+```
+
+Deploy (the current kubectl context must be the GKE cluster: `kubectl config current-context`):
+
+```sh
+kubectl create namespace exercises
+sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
+kubectl apply -f manifests/gke/
+kubectl get svc -n exercises --watch     # wait for EXTERNAL-IP
+curl http://<EXTERNAL-IP>/pingpong      # pong 0, pong 1, ...
+```
+
+The 100 Mi claim gets a 1 GB disk (the smallest Compute Engine persistent disk). The disk is deleted with the claim
+(reclaim policy `Delete`), but **not** when the cluster is deleted: delete the namespace (or the PVC) first, or remove
+the leftover disk with `gcloud compute disks delete`.
+
 ## Making a new encrypted Secret
 
 ```sh

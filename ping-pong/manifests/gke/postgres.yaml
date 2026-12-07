@@ -1,0 +1,58 @@
+# Postgres for the Ping-pong counter on GKE: a StatefulSet with one replica and a headless Service.
+# Same as ../postgres.yaml except the volume claim (no k3s local-path class).
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: exercises
+  name: postgres-svc
+  labels:
+    app: postgres
+spec:
+  clusterIP: None # headless: the DNS name points straight at the pod (postgres-ss-0.postgres-svc)
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      name: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  namespace: exercises
+  name: postgres-ss
+spec:
+  serviceName: postgres-svc
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18.7-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD # the superuser password, from the SOPS-encrypted Secret
+              valueFrom:
+                secretKeyRef:
+                  name: ping-pong-postgres
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql # Postgres 18 images keep the data under this directory
+  volumeClaimTemplates: # one PersistentVolumeClaim per replica: data-postgres-ss-0
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # no storageClassName: GKE's default class (standard-rwo) creates a Compute Engine persistent disk
+        resources:
+          requests:
+            storage: 100Mi
