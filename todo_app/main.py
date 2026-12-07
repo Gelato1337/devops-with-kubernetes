@@ -73,11 +73,11 @@ INDEX_HTML = """<!doctype html>
     <div id="counter">0/{max_length}</div>
 
     {backend_error}
-    <h2>Todo</h2>
+    <h2>Todo ({open_count})</h2>
     <ul>
 {todo_items}
     </ul>
-    <h2>Done</h2>
+    <h2>Done ({done_count})</h2>
     <ul>
 {done_items}
     </ul>
@@ -222,7 +222,9 @@ def index() -> str:
         f"</li>"
         for todo in todos if not todo.get("done"))
     done_items = "\n".join(f"      <li>{html.escape(todo['content'])}</li>" for todo in todos if todo.get("done"))
+    done_count = sum(1 for todo in todos if todo.get("done"))
     return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items, done_items=done_items,
+                             open_count=len(todos) - done_count, done_count=done_count,
                              backend_error=backend_error, image_minutes=round(IMAGE_TTL_SECONDS / 60))
 
 
