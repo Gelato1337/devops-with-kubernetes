@@ -20,14 +20,18 @@ curl localhost:3001/todos
 
 ## Deploy to the k3d cluster
 
+The backend is in the namespace `project`, together with the todo app.
+
 ```sh
+kubectl create namespace project      # once
 k3d image import todo-backend:2.2 -c k3s-default
 kubectl apply -f manifests/
+kubectl logs -n project deploy/todo-backend-dep
 ```
 
 Manifests: `deployment.yaml`, `service.yaml` (ClusterIP `todo-backend-svc`, port 2345 -> 3000). There is no Ingress:
 the service is reached only from inside the cluster, e.g. with a debugging pod:
 
 ```sh
-kubectl run -i --rm --restart=Never --image busybox:1.37 bb -- wget -qO - http://todo-backend-svc:2345/todos
+kubectl run -n project -i --rm --restart=Never --image busybox:1.37 bb -- wget -qO - http://todo-backend-svc:2345/todos
 ```

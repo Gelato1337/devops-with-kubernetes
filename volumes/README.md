@@ -8,6 +8,8 @@ Not for production.
 |---|---|---|---|
 | `todo-app-persistentvolume.yaml` (`todo-app-pv`) | `/tmp/kube-todo` | `todo-app-persistentvolumeclaim.yaml` (`todo-app-claim`) | the project's image cache |
 
+The PersistentVolume is cluster-wide (PVs have no namespace); the claim is in the namespace `project` (since 2.4).
+
 The volume that Ping-pong and Log output shared in 1.11 (`shared-pv`, `/tmp/kube`) was removed in 2.1, when the two
 apps started talking over HTTP instead (see tag 1.11 for those files).
 
@@ -15,5 +17,5 @@ apps started talking over HTTP instead (see tag 1.11 for those files).
 # the local path must exist on the node
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo
 kubectl apply -f volumes/
-kubectl get pv,pvc
+kubectl get pv,pvc -A
 ```

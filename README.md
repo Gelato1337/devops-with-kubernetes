@@ -20,7 +20,7 @@ Each exercise has a GitHub release tagged with its number; the link points to th
 | 2.1 | Connecting pods | [2.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.1/log_output) |
 | 2.2 | The project, step 8 | [2.2](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.2/todo_backend) |
 | 2.3 | Keep them separated | [2.3](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.3/log_output) |
-| 2.4 | The project, step 9 | |
+| 2.4 | The project, step 9 | [2.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.4/todo_app) |
 | 2.5 | Documentation and ConfigMaps | |
 | 2.6 | The project, step 10 | |
 | 2.7 | Stateful applications | |

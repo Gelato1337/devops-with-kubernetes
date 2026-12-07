@@ -38,13 +38,17 @@ On a real setup the image would be pushed to Docker Hub; here it is imported int
 The cluster must be created with `k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`.
 The PersistentVolume and claim for the image cache are in `../volumes/`.
 
+Everything of the project (todo app, todo backend, the image-cache claim) is in the namespace `project`.
+
 ```sh
+kubectl create namespace project                              # once
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
 k3d image import todo-app:2.2 -c k3s-default
 kubectl apply -f ../todo_backend/manifests/   # the backend
 kubectl apply -f manifests/
-kubectl logs deployment/todo-app-dep
+kubectl get all,ing -n project
+kubectl logs -n project deployment/todo-app-dep
 ```
 
 Manifests: `deployment.yaml` (mounts claim `todo-app-claim` at `/usr/src/app/files`), `service.yaml` (ClusterIP,
@@ -56,15 +60,15 @@ side with the Log output app (which owns plain `localhost:8081/`): open http://t
 
 ```sh
 curl -s todo.localhost:8081/image | md5                 # note the hash
-kubectl exec deploy/todo-app-dep -- sh -c 'kill 1'      # crash the container (RESTARTS goes to 1)
-kubectl delete pod -l app=todo-app                      # or replace the whole pod
+kubectl exec -n project deploy/todo-app-dep -- sh -c 'kill 1'      # crash the container (RESTARTS goes to 1)
+kubectl delete pod -n project -l app=todo-app                      # or replace the whole pod
 curl -s todo.localhost:8081/image | md5                 # same hash: the image came from the volume
-kubectl logs deployment/todo-app-dep                    # "Fetched a new image" only when it really fetched
+kubectl logs -n project deployment/todo-app-dep         # "Fetched a new image" only when it really fetched
 ```
 
 For debugging, a port-forward also works (stop it with Ctrl+C afterwards):
 
 ```sh
-kubectl port-forward deployment/todo-app-dep 3003:3000
+kubectl port-forward -n project deployment/todo-app-dep 3003:3000
 # open http://localhost:3003
 ```
