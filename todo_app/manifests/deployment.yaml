@@ -19,7 +19,7 @@ spec:
             claimName: todo-app-claim # defined in ../../volumes/
       containers:
         - name: todo-app
-          image: todo-app:4.2
+          image: todo-app:4.5
           imagePullPolicy: IfNotPresent
           # Ready (gets traffic) only when the app is healthy and the backend is connected to the database (4.2).
           readinessProbe:

@@ -46,7 +46,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 4.2 | The project, step 21 | [4.2](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.2/todo_app) |
 | 4.3 | Prometheus | [4.3](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.3/monitoring) |
 | 4.4 | Your canary | [4.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.4/ping-pong) |
-| 4.5 | The project, step 22 | |
+| 4.5 | The project, step 22 | [4.5](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.5/todo_backend) |
 | 4.6 | The project, step 23 | |
 | 4.7 | Baby steps to GitOps | |
 | 4.8 | The project, step 24 | |

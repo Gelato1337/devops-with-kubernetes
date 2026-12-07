@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:4.2
+          image: todo-backend:4.5
           imagePullPolicy: IfNotPresent
           # Ready only while the database answers (4.2). No livenessProbe: a restart would not fix the database.
           readinessProbe:

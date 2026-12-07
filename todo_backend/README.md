@@ -5,8 +5,9 @@ never does.
 
 | Endpoint | Body | Answer |
 |---|---|---|
-| `GET /todos` | | `[{"id": 1, "content": "..."}, ...]` |
+| `GET /todos` | | `[{"id": 1, "content": "...", "done": false}, ...]` |
 | `POST /todos` | `{"content": "..."}` | `201` + the new todo; `400` if the todo is empty or longer than `TODO_MAX_LENGTH` (140) |
+| `PUT /todos/<id>` | `{"done": true}` | `200` + the updated todo; `404` if there is no such todo (4.5) |
 | `GET /healthz` | | `200` while the database answers and the table exists, else `500` (readiness probe, 4.2; not logged) |
 
 Logging (stdout, collected into Loki by the monitoring stack in `../monitoring/`):
@@ -15,11 +16,14 @@ Logging (stdout, collected into Loki by the monitoring stack in `../monitoring/`
 ... INFO request method=POST path=/todos status=201 duration_ms=8.5 client=10.42.1.28    # every request
 ... INFO todo_created id=6 length=19 content='Short todo'                                 # every accepted todo
 ... WARNING todo_rejected reason=too_long length=185 max=140 content='Too long ...'      # every refused todo
+... INFO todo_updated id=1 done=true content='Saved in Postgres'                          # every update (4.5)
 ```
 
 A very long todo is cut to 300 characters in the log.
 
-The todos are in the table `todos` (`id`, `content`, `created_at`), created at startup if missing. Since 4.2 the HTTP
+The todos are in the table `todos` (`id`, `content`, `created_at`, `done`), created at startup if missing. The
+`done` column (4.5) is added with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ... DEFAULT false`, so an existing table
+from an older version is upgraded in place and its todos count as not done. Since 4.2 the HTTP
 server starts at once and a background thread waits until the database accepts connections; until then `/healthz`
 answers 500 and the readinessProbe keeps the pod out of the Service.
 
@@ -53,8 +57,8 @@ All in the namespace `project`.
 kubectl create namespace project            # once
 export SOPS_AGE_KEY_FILE=/path/to/key.txt   # the age private key, never in this repo
 sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
-docker build -t todo-backend:4.2 .
-k3d image import todo-backend:4.2 -c k3s-default
+docker build -t todo-backend:4.5 .
+k3d image import todo-backend:4.5 -c k3s-default
 kubectl apply -f manifests/
 kubectl get pods,pvc -n project
 kubectl logs -n project deploy/todo-backend-dep
@@ -70,9 +74,9 @@ kubectl run -n project -i --rm --restart=Never --image busybox:1.37 bb -- wget -
 ## Run locally
 
 ```sh
-docker build -t todo-backend:4.2 .
+docker build -t todo-backend:4.5 .
 docker run --rm -p 3001:3000 -e PORT=3000 -e TODO_MAX_LENGTH=140 -e PGHOST=host.docker.internal -e PGPORT=5432 -e PGUSER=todo \
-  -e PGDATABASE=todo -e PGPASSWORD=... todo-backend:4.2     # needs a Postgres reachable at PGHOST
+  -e PGDATABASE=todo -e PGPASSWORD=... todo-backend:4.5     # needs a Postgres reachable at PGHOST
 curl -X POST -H 'Content-Type: application/json' -d '{"content":"Buy milk"}' localhost:3001/todos
 curl localhost:3001/todos
 curl -H 'Content-Type: application/json' -d "{\"content\":\"$(printf 'x%.0s' $(seq 141))\"}" localhost:3001/todos  # 400

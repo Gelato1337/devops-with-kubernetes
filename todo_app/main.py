@@ -57,6 +57,8 @@ INDEX_HTML = """<!doctype html>
       form {{ display: flex; gap: 0.5rem; margin-top: 1rem; }}
       input {{ flex: 1; padding: 0.4rem; }}
       #counter {{ font-size: 0.85rem; color: #555; }}
+      li {{ margin: 0.3rem 0; }}
+      li form {{ display: inline; margin: 0 0 0 0.5rem; }}
     </style>
   </head>
   <body>
@@ -71,8 +73,13 @@ INDEX_HTML = """<!doctype html>
     <div id="counter">0/{max_length}</div>
 
     {backend_error}
+    <h2>Todo</h2>
     <ul>
 {todo_items}
+    </ul>
+    <h2>Done</h2>
+    <ul>
+{done_items}
     </ul>
 
     <p>DevOps with Kubernetes 2026</p>
@@ -209,9 +216,14 @@ def index() -> str:
         print(f"Could not fetch todos from {TODO_BACKEND_URL}: {err}", flush=True)
         todos = []
         backend_error = "<p><strong>The todo list is not available right now.</strong></p>"
-    todo_items = "\n".join(f"      <li>{html.escape(todo['content'])}</li>" for todo in todos)
-    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items, backend_error=backend_error,
-                             image_minutes=round(IMAGE_TTL_SECONDS / 60))
+    todo_items = "\n".join(
+        f'      <li>{html.escape(todo["content"])}'
+        f'<form action="/todos/{int(todo["id"])}/done" method="post"><button type="submit">Mark as done</button></form>'
+        f"</li>"
+        for todo in todos if not todo.get("done"))
+    done_items = "\n".join(f"      <li>{html.escape(todo['content'])}</li>" for todo in todos if todo.get("done"))
+    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items, done_items=done_items,
+                             backend_error=backend_error, image_minutes=round(IMAGE_TTL_SECONDS / 60))
 
 
 @app.post("/todos")
@@ -229,6 +241,23 @@ def create_todo(content: str = Form(...)) -> RedirectResponse:
         print(f"Could not send the todo to {TODO_BACKEND_URL}: {err}", flush=True)
         raise HTTPException(status_code=502, detail="The todo could not be saved")
     return RedirectResponse("/", status_code=303)  # Post/Redirect/Get: reload shows the list, no resubmit
+
+
+@app.post("/todos/{todo_id}/done")
+def mark_done(todo_id: int) -> RedirectResponse:
+    # An HTML form can only POST, so the "Mark as done" button posts here and the todo app sends the backend the
+    # real update: PUT /todos/<id> {"done": true}.
+    try:
+        backend_request("PUT", f"/todos/{todo_id}", {"done": True})
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            raise HTTPException(status_code=404, detail=f"No todo with id {todo_id}")
+        print(f"Could not update todo {todo_id} at {TODO_BACKEND_URL}: {err}", flush=True)
+        raise HTTPException(status_code=502, detail="The todo could not be updated")
+    except OSError as err:
+        print(f"Could not update todo {todo_id} at {TODO_BACKEND_URL}: {err}", flush=True)
+        raise HTTPException(status_code=502, detail="The todo could not be updated")
+    return RedirectResponse("/", status_code=303)
 
 
 @app.get("/image")

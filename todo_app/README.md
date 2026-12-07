@@ -12,6 +12,9 @@ A FastAPI web server. It prints `Server started in port NNNN` on startup.
   `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
   image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
   image survives container crashes and pod restarts.
+- The todos are shown in two lists, **Todo** and **Done** (4.5). Each open todo has a **Mark as done** button; an
+  HTML form can only send GET or POST, so the button posts to `POST /todos/<id>/done`, and the todo app sends the
+  backend the real update, `PUT /todos/<id>` with `{"done": true}`, then redirects back to `/`.
 - `GET /healthz` (**livenessProbe**) answers 200, or 500 after the app was broken. `GET /readyz` (**readinessProbe**)
   answers 200 only if the app is not broken and the backend's `/healthz` answers (= the backend is connected to the
   database). The probe requests are kept out of the access log.
@@ -35,9 +38,9 @@ Configuration: environment variables only, all required (the code has no default
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:4.2 .
+docker build -t todo-app:4.5 .
 docker run --rm -p 3000:3000 -e PORT=3000 -e CACHE_DIR=/tmp/cache -e IMAGE_URL=https://picsum.photos/1200 \
-  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:4.2
+  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:4.5
 # short TTL for testing; without a backend at TODO_BACKEND_URL the page says that the todo list is not available
 # open http://localhost:3000
 ```
@@ -55,7 +58,7 @@ Everything of the project (todo app, todo backend, the image-cache claim) is in 
 kubectl create namespace project                              # once
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
-k3d image import todo-app:4.2 -c k3s-default
+k3d image import todo-app:4.5 -c k3s-default
 kubectl apply -f ../todo_backend/manifests/   # the backend
 kubectl apply -f manifests/
 kubectl get all,ing -n project
@@ -94,4 +97,14 @@ kubectl describe pod -n project -l app=todo-app | grep -E 'Unhealthy|Killing'
 kubectl scale -n project statefulset/todo-postgres-ss --replicas=0   # database down:
 kubectl get po -n project                               # backend 0/1 and todo app 0/1 (not restarted)
 kubectl scale -n project statefulset/todo-postgres-ss --replicas=1   # both ready again by themselves
+```
+
+### The "done" field (4.5)
+
+![The page with the Todo and Done lists](todo-done.jpg)
+
+```sh
+curl -X POST todo.localhost:8081/todos/1/done           # what the button does (303 back to /)
+kubectl run -n project -i --rm --restart=Never --image curlimages/curl:8.17.0 c -- \
+  curl -s -X PUT -H 'Content-Type: application/json' -d '{"done": true}' http://todo-backend-svc:2345/todos/1
 ```

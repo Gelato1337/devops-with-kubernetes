@@ -1,4 +1,5 @@
-"""Todo backend: stores the todos of the project in Postgres. GET /todos lists them, POST /todos adds one.
+"""Todo backend: stores the todos of the project in Postgres. GET /todos lists them, POST /todos adds one,
+PUT /todos/<id> updates one (marks it done).
 GET /healthz answers 200 only while the database works (readiness probe).
 Every request and every todo sent to it is logged to stdout (collected by Loki in the cluster)."""
 import logging
@@ -51,6 +52,8 @@ def init_db() -> None:
                         content TEXT NOT NULL,
                         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
                     )""")
+                # 4.5: the "done" field; ADD COLUMN IF NOT EXISTS also upgrades a table made by an older version
+                conn.execute("ALTER TABLE todos ADD COLUMN IF NOT EXISTS done BOOLEAN NOT NULL DEFAULT false")
             print("Database ready", flush=True)
             return
         except psycopg.OperationalError as err:
@@ -60,6 +63,10 @@ def init_db() -> None:
 
 class NewTodo(BaseModel):
     content: str
+
+
+class TodoUpdate(BaseModel):
+    done: bool
 
 
 @asynccontextmanager
@@ -107,7 +114,7 @@ def shown(content: str) -> str:
 @app.get("/todos")
 def list_todos() -> list[dict]:
     with connect() as conn:
-        return conn.execute("SELECT id, content FROM todos ORDER BY id").fetchall()
+        return conn.execute("SELECT id, content, done FROM todos ORDER BY id").fetchall()
 
 
 @app.post("/todos", status_code=201)
@@ -122,8 +129,21 @@ def create_todo(todo: NewTodo) -> dict:
         raise HTTPException(status_code=400, detail=f"A todo can be at most {TODO_MAX_LENGTH} characters")
     with connect() as conn:
         # %s placeholders: psycopg sends the value separately, so a todo can never inject SQL
-        row = conn.execute("INSERT INTO todos (content) VALUES (%s) RETURNING id, content", (todo.content,)).fetchone()
+        row = conn.execute("INSERT INTO todos (content) VALUES (%s) RETURNING id, content, done",
+                           (todo.content,)).fetchone()
     log.info("todo_created id=%d length=%d content=%s", row["id"], length, shown(todo.content))
+    return row
+
+
+@app.put("/todos/{todo_id}")
+def update_todo(todo_id: int, update: TodoUpdate) -> dict:
+    """Mark a todo done (or not done again): PUT /todos/<id> with {"done": true}."""
+    with connect() as conn:
+        row = conn.execute("UPDATE todos SET done = %s WHERE id = %s RETURNING id, content, done",
+                           (update.done, todo_id)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"No todo with id {todo_id}")
+    log.info("todo_updated id=%d done=%s content=%s", row["id"], str(row["done"]).lower(), shown(row["content"]))
     return row
 
 
