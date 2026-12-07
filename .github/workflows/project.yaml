@@ -1,4 +1,6 @@
 # Build the project's three images, push them to Artifact Registry and deploy the project to GKE with Kustomize.
+# Every branch gets its own environment: branch main goes to the namespace project, any other branch to a namespace
+# named after the branch (branch names are assumed to be valid namespace names).
 name: Release the project
 
 on:
@@ -23,6 +25,7 @@ env:
   REGISTRY: europe-north1-docker.pkg.dev
   REPOSITORY: dwk
   BRANCH: ${{ github.ref_name }}
+  NAMESPACE: ${{ github.ref_name == 'main' && 'project' || github.ref_name }}
 
 jobs:
   build-publish-deploy:
@@ -77,8 +80,15 @@ jobs:
       - name: Deploy
         working-directory: project
         run: |-
+          kubectl create namespace $NAMESPACE || true
+          kubectl config set-context --current --namespace=$NAMESPACE
+          # Database password: the namespace project has the SOPS-encrypted one (applied by hand); a new branch
+          # environment gets a random one. Only created when missing: Postgres keeps the password it started with.
+          kubectl get secret todo-postgres > /dev/null 2>&1 \
+            || kubectl create secret generic todo-postgres --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          kustomize edit set namespace $NAMESPACE
           kustomize edit set image todo-app=$TODO_APP_IMAGE todo-backend=$TODO_BACKEND_IMAGE wiki-todo=$WIKI_TODO_IMAGE
           kustomize build . | kubectl apply -f -
-          kubectl rollout status --namespace project --timeout=5m deployment todo-backend-dep
-          kubectl rollout status --namespace project --timeout=5m deployment todo-app-dep
-          kubectl get services --namespace project -o wide
+          kubectl rollout status --timeout=5m deployment todo-backend-dep
+          kubectl rollout status --timeout=5m deployment todo-app-dep
+          kubectl get services -o wide

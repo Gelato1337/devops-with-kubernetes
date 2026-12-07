@@ -48,4 +48,15 @@ The repository secrets it needs: `GKE_PROJECT` (project id), `WORKLOAD_IDENTITY_
 (`projects/<number>/locations/global/workloadIdentityPools/github-pool/providers/github-provider`) and
 `SERVICE_ACCOUNT` (`github-actions-sa@<project id>.iam.gserviceaccount.com`).
 
+### One environment per branch
+
+Branch `main` is deployed to the namespace `project`; every other branch to a namespace with the branch's name
+(`kustomize edit set namespace`), with its own database, disks and external IP. A new environment gets a Secret
+`todo-postgres` with a random password, created by the workflow (only if the namespace has none).
+
+```sh
+git switch -c feature-x && git commit ... && git push -u origin feature-x
+kubectl get svc -n feature-x todo-app-svc        # the branch environment's EXTERNAL-IP
+```
+
 The todo app's Deployment uses `strategy: Recreate`, because its image cache is a ReadWriteOnce disk.
