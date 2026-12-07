@@ -8,7 +8,7 @@ Each exercise has a GitHub release tagged with its number; the link points to th
 | 1.2 | The project, step 1 | [1.2](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.2/todo_app) |
 | 1.3 | Declarative approach | [1.3](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.3/log_output) |
 | 1.4 | The project, step2 | [1.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.4/todo_app) |
-| 1.5 | The project, step 3 | |
+| 1.5 | The project, step 3 | [1.5](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.5/todo_app) |
 | 1.6 | The project, step 4 | |
 | 1.7 | External access with Ingress | |
 | 1.8 | The project, step 5 | |
