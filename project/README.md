@@ -85,3 +85,33 @@ Measured with `kubectl top pods -n project --containers`, idle and under a load 
 Requests are what the scheduler reserves on a node (close to the idle use, so the small e2-small nodes are not filled
 with unused reservations); limits are the most a container may use: above the CPU limit it is throttled, above the
 memory limit it is killed (`OOMKilled`). Memory hardly moves with load, so its limits are about 2-3 times the use.
+
+## Logs in Google Cloud (Cloud Logging)
+
+GKE clusters send their logs to Cloud Logging by default (cluster setting `loggingConfig`: `SYSTEM_COMPONENTS`,
+`WORKLOADS`; check with `gcloud container clusters describe dwk-cluster --zone=europe-north1-b
+--format='yaml(loggingConfig,monitoringConfig)'`). Everything a container writes to stdout/stderr becomes a log entry
+of the resource type `k8s_container`, labelled with the cluster, namespace, pod and container.
+
+Finding the project's logs: Google Cloud console → **Logging → Logs Explorer** (or Kubernetes Engine → Workloads →
+a deployment → Logs), with the query
+
+```
+resource.type="k8s_container"
+resource.labels.cluster_name="dwk-cluster"
+resource.labels.namespace_name="project"
+```
+
+(add `resource.labels.container_name="todo-backend"` or `textPayload:"todo_created"` to narrow it). The same from the
+command line:
+
+```sh
+gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="project" AND textPayload:"todo_created"' \
+  --freshness=1h --format='table(timestamp,resource.labels.container_name,textPayload)'
+```
+
+`todo-created-logs.png`: the log entries when a new todo was created through the app. The todo backend logs
+`todo_created` and the request (`POST /todos` 201), the todo app the browser's `POST /todos` (303 redirect back to
+the page).
+
+![The project's logs in Cloud Logging when a new todo is created](todo-created-logs.png)
