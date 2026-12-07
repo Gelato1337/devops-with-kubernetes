@@ -17,11 +17,20 @@ Two containers in one pod, sharing an `emptyDir` volume mounted at `/usr/src/app
 
   Port from env `PORT` (default 3000).
 
+  `GET /healthz` answers 200 only when the count can be fetched from Ping-pong, otherwise 500 (4.1).
+
+## Readiness probe (4.1)
+
+The reader container has a `readinessProbe` on `/healthz` (every 5 s); the writer has none. Ping-pong is ready only
+with a working database, so without Postgres the chain is: Ping-pong `0/1` → `ping-pong-svc` has no endpoints → the
+reader's probe fails → Log output `1/2`. When the database is applied, both become ready by themselves (`2/2`, `1/1`)
+in about 10 s. The test is in `../ping-pong/README.md`.
+
 ## Build
 
 ```sh
 docker build -t log-output-writer:1.10 writer/
-docker build -t log-output-reader:2.5 reader/
+docker build -t log-output-reader:4.1 reader/
 ```
 
 ## Deploy to the k3d cluster
@@ -37,7 +46,7 @@ All objects are in the namespace `exercises` (set in each manifest's `metadata.n
 
 ```sh
 kubectl create namespace exercises      # once
-k3d image import log-output-writer:1.10 log-output-reader:2.5 -c k3s-default
+k3d image import log-output-writer:1.10 log-output-reader:4.1 -c k3s-default
 kubectl apply -f manifests/
 kubectl apply -f ../ping-pong/manifests/
 kubectl get all,ing -n exercises
@@ -50,7 +59,8 @@ Manifests: `configmap.yaml` (`log-output-config`: the file `information.txt` and
 `deployment.yaml` (mounts `information.txt` at `/usr/src/app/config/`, sets `MESSAGE` with `configMapKeyRef`),
 `service.yaml` (ClusterIP, port 2345 -> 3000 of the reader), `ingress.yaml`.
 The Ingress is shared with the Ping-pong app (`../ping-pong`): `/pingpong` goes to `ping-pong-svc`, everything else
-to `log-output-svc`.
+to `log-output-svc`. Since 4.1 the same file has a Traefik `Middleware` that strips the `/pingpong` prefix, because
+Ping-pong serves at its root since 3.4.
 
 ## Deploy to GKE (chapter 4)
 

@@ -33,8 +33,17 @@ spec:
             - name: shared-logs
               mountPath: /usr/src/app/files
         - name: reader
-          image: log-output-reader:2.5
+          image: log-output-reader:4.1
           imagePullPolicy: IfNotPresent
+          # Ready only when it can get the count from Ping-pong (4.1). The writer has no probe, so the pod shows
+          # READY 1/2 while Ping-pong (or its database) is down.
+          readinessProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 4
+            httpGet:
+              path: /healthz # 200 only when Ping-pong answers GET /pings
+              port: 3000
           env:
             - name: PORT
               value: "3000"

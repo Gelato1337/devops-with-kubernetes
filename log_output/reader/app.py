@@ -1,5 +1,6 @@
 """Log output reader: at GET / serve the content of a config file, the env variable MESSAGE,
-the latest line of the shared log file and the Ping-pong request count (asked from Ping-pong over HTTP)."""
+the latest line of the shared log file and the Ping-pong request count (asked from Ping-pong over HTTP).
+GET /healthz answers 200 only when the count can be fetched from Ping-pong (readiness probe)."""
 import json
 import os
 import signal
@@ -45,8 +46,28 @@ def pingpong_count() -> str:
         return "unknown (Ping-pong not reachable)"
 
 
+def pingpong_ok() -> bool:
+    """For the readiness probe: does Ping-pong answer with a count? (Ping-pong itself is ready only with a database.)"""
+    try:
+        with urllib.request.urlopen(PINGPONG_URL, timeout=3) as resp:
+            json.load(resp)["pongs"]
+        return True
+    except (OSError, ValueError, KeyError) as err:
+        print(f"Health check: no data from {PINGPONG_URL}: {err}", flush=True)
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/healthz":
+            ok = pingpong_ok()
+            body = b"ok\n" if ok else b"Ping-pong not reachable\n"
+            self.send_response(200 if ok else 500)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path != "/":
             self.send_error(404)
             return

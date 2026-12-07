@@ -15,8 +15,17 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: ping-pong:2.7
+          image: ping-pong:4.1
           imagePullPolicy: IfNotPresent
+          # Ready (= gets traffic from the Service) only while the database answers (4.1). No livenessProbe on
+          # purpose: restarting Ping-pong would not bring the database back.
+          readinessProbe:
+            initialDelaySeconds: 5 # first check 5 s after the container starts
+            periodSeconds: 5 # then every 5 s
+            timeoutSeconds: 3
+            httpGet:
+              path: /healthz # 200 only when the counter can be read from Postgres
+              port: 3000
           env:
             - name: PORT
               value: "3000"

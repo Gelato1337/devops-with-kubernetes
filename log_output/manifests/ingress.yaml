@@ -3,6 +3,11 @@ kind: Ingress
 metadata:
   namespace: exercises
   name: log-output-ingress
+  annotations:
+    # Since 3.4 Ping-pong serves the game at its own root "/". Traefik's Ingress does not rewrite paths by itself,
+    # so this Traefik Middleware strips the /pingpong prefix (same effect as the URLRewrite on GKE).
+    # Format: <namespace>-<middleware name>@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: exercises-strip-pingpong@kubernetescrd
 spec:
   rules:
     - http:
@@ -21,3 +26,14 @@ spec:
                 name: log-output-svc
                 port:
                   number: 2345
+---
+# /pingpong -> /, /pingpong/pings -> /pings. Requests to other paths ("/") are not touched.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  namespace: exercises
+  name: strip-pingpong
+spec:
+  stripPrefix:
+    prefixes:
+      - /pingpong

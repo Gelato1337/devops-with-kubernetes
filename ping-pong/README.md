@@ -4,15 +4,32 @@
   `/pingpong`; since 3.4 the app serves at its root and the cluster's HTTPRoute rewrites the public `/pingpong` to `/`.
 - `GET /pings` returns the current count as JSON, `{"pongs": N}`, without increasing it. The Log output app calls
   this endpoint over HTTP (`http://ping-pong-svc:2345/pings`, found through the cluster DNS).
-- `GET /healthz` answers `ok`: the load balancer's health check (see `manifests/gke/healthcheck.yaml`). In 3.2–3.3
-  `GET /` answered `ok` for the same reason (a GKE load balancer health-checks `/` by default).
+- `GET /healthz` answers `ok` (200) only while the database can be reached and the counter read, otherwise 500
+  (since 4.1). It is the **readiness probe** of the local Deployment, and on GKE the load balancer's health check
+  (see `manifests/gke/healthcheck.yaml`). In 3.2–3.3 `GET /` answered `ok` (a GKE load balancer health-checks `/` by
+  default).
 
-**Local k3d vs code:** the local manifests still run the image `ping-pong:2.7` (game at `/pingpong`), because the
-local Traefik Ingress does not rewrite paths. An image built from the current code serves the game at `/`.
+**Local k3d (since 4.1):** the local manifests run the image `ping-pong:4.1` (game at `/`). The local Traefik Ingress
+strips the `/pingpong` prefix with a Traefik `Middleware` (`../log_output/manifests/ingress.yaml`), the same effect
+as the URL rewrite on GKE. Until 4.1 the local manifests ran `ping-pong:2.7` (game at `/pingpong`).
 
 The count is kept in a Postgres database (table `pingpong`, one row), so it survives restarts. Each request runs one
-atomic `UPDATE ... RETURNING`, so parallel requests never get the same number. On startup the app waits until the
-database accepts connections, then creates the table if it is missing.
+atomic `UPDATE ... RETURNING`, so parallel requests never get the same number. On startup the HTTP server starts at
+once, and a background thread waits until the database accepts connections, then creates the table if it is missing.
+
+## Readiness probe (4.1)
+
+`manifests/deployment.yaml` has a `readinessProbe` (`GET /healthz` every 5 s). While Postgres is missing, the pod runs
+but is `0/1` READY, so the Service sends it no traffic. When the database comes up, the probe passes and the pod
+becomes `1/1` by itself. There is no livenessProbe: restarting Ping-pong would not bring the database back.
+
+```sh
+kubectl delete -n exercises statefulset/postgres-ss deploy/ping-pong-dep deploy/log-output-dep   # the PVC (data) stays
+kubectl apply -f manifests/deployment.yaml -f manifests/service.yaml -f ../log_output/manifests/
+kubectl get po -n exercises          # log-output 1/2, ping-pong 0/1
+kubectl apply -f manifests/postgres.yaml
+kubectl get po -n exercises -w       # after ~10 s: log-output 2/2, ping-pong 1/1
+```
 
 Configuration (env): `PORT` (default 3000) and the standard Postgres client variables `PGHOST`, `PGPORT`, `PGUSER`,
 `PGDATABASE`, `PGPASSWORD`, which psycopg reads by itself.
@@ -24,7 +41,7 @@ All in the namespace `exercises`.
 | File | What |
 |---|---|
 | `manifests/postgres.yaml` | headless Service `postgres-svc` + StatefulSet `postgres-ss` (1 replica, `postgres:18.7-alpine`, 100 Mi volume from k3s' `local-path` class through `volumeClaimTemplates`) |
-| `manifests/deployment.yaml` | Ping-pong; `PG*` env, password from the Secret |
+| `manifests/deployment.yaml` | Ping-pong; `PG*` env, password from the Secret, readiness probe on `/healthz` |
 | `manifests/service.yaml` | ClusterIP `ping-pong-svc`, port 2345 -> 3000 |
 | `secrets/postgres-secret.enc.yaml` | Secret `ping-pong-postgres` (`POSTGRES_PASSWORD`), **encrypted with SOPS + age** |
 
@@ -37,8 +54,8 @@ is decrypted and piped to kubectl instead. Only the holder of the age private ke
 kubectl create namespace exercises      # once
 export SOPS_AGE_KEY_FILE=/path/to/key.txt   # the age private key, never in this repo
 sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
-docker build -t ping-pong:2.7 .
-k3d image import ping-pong:2.7 -c k3s-default
+docker build -t ping-pong:4.1 .
+k3d image import ping-pong:4.1 -c k3s-default
 kubectl apply -f manifests/
 kubectl get pods,pvc -n exercises
 ```
@@ -70,7 +87,7 @@ manifests/` (not recursive, it skips the subfolder) still deploys the k3d versio
 
 | File | Local (`manifests/`) | GKE (`manifests/gke/`) |
 |---|---|---|
-| `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | image `ping-pong:3.4` (game at `/`, `/healthz`), built for amd64 and pulled from Artifact Registry |
+| `deployment.yaml` | image `ping-pong:4.1` (2.7 before 4.1), imported with `k3d image import` | image `ping-pong:3.4` (game at `/`, `/healthz`), built for amd64 and pulled from Artifact Registry |
 | `healthcheck.yaml` | | GKE `HealthCheckPolicy`: the load balancer checks `/healthz`, not `/` (which would count as a ping) |
 | `postgres.yaml` | `storageClassName: local-path` (k3s) | no storage class: GKE's default class creates a Compute Engine persistent disk |
 | `service.yaml` | ClusterIP, reached through the shared Ingress | ClusterIP, reached through the shared Gateway in `../log_output/manifests/gke/` (3.3) |

@@ -1,10 +1,11 @@
 """Ping-pong: GET / answers "pong N" (N = number of earlier requests),
-GET /pings returns the current count as JSON for the Log output app, and GET /healthz answers "ok" (health check).
-The count is kept in Postgres, so it survives restarts."""
+GET /pings returns the current count as JSON for the Log output app, and GET /healthz answers "ok" only while the
+database can be reached (readiness probe). The count is kept in Postgres, so it survives restarts."""
 import json
 import os
 import signal
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -23,16 +24,28 @@ def connect() -> psycopg.Connection:
 
 
 def init_db() -> None:
-    """Create the table and its single row. Wait until the database accepts connections."""
+    """Create the table and its single row. Wait until the database accepts connections.
+    Runs in a background thread, so the HTTP server (and its /healthz) is up from the start."""
     while True:
         try:
             with connect() as conn:
                 conn.execute("CREATE TABLE IF NOT EXISTS pingpong (id INT PRIMARY KEY, count BIGINT NOT NULL)")
                 conn.execute("INSERT INTO pingpong (id, count) VALUES (1, 0) ON CONFLICT (id) DO NOTHING")
+            print(f"Database ready, count starts at {current_count()}", flush=True)
             return
         except psycopg.OperationalError as err:
             print(f"Database not ready, retrying in 3 s: {err}".strip(), flush=True)
             time.sleep(3)
+
+
+def database_ok() -> bool:
+    """For the readiness probe: can we reach the database and read the counter? Read-only, changes nothing."""
+    try:
+        current_count()
+        return True
+    except (psycopg.Error, TypeError) as err:  # TypeError: the row does not exist yet (init_db not done)
+        print(f"Health check: database not available: {err}".strip(), flush=True)
+        return False
 
 
 def next_pong() -> int:
@@ -53,8 +66,12 @@ class Handler(BaseHTTPRequestHandler):
                 # The game is at the root: the cluster's HTTPRoute maps the public /pingpong here (3.4).
                 self.reply(f"pong {next_pong()}\n".encode(), "text/plain; charset=utf-8")
             elif self.path == "/healthz":
-                # For the load balancer's health check (HealthCheckPolicy), which must not count as a ping.
-                self.reply(b"ok\n", "text/plain; charset=utf-8")
+                # Readiness probe (and the GKE load balancer's health check): 200 only with a working database
+                # connection (4.1). Must not count as a ping.
+                if database_ok():
+                    self.reply(b"ok\n", "text/plain; charset=utf-8")
+                else:
+                    self.send_error(500, "No database connection")
             elif self.path == "/pings":
                 self.reply(json.dumps({"pongs": current_count()}).encode(), "application/json")
             else:
@@ -72,6 +89,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    init_db()
-    print(f"Server started in port {PORT}, count starts at {current_count()}", flush=True)
+    threading.Thread(target=init_db, daemon=True).start()
+    print(f"Server started in port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
