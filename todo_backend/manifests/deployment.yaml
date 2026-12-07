@@ -15,8 +15,14 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.6
+          image: todo-backend:2.8
           imagePullPolicy: IfNotPresent
           envFrom: # every key of the ConfigMap becomes an env variable
             - configMapRef:
                 name: todo-backend-config
+          env:
+            - name: PGPASSWORD # from the SOPS-encrypted Secret (../secrets/)
+              valueFrom:
+                secretKeyRef:
+                  name: todo-postgres
+                  key: POSTGRES_PASSWORD

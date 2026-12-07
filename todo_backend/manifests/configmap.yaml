@@ -6,3 +6,8 @@ metadata:
   name: todo-backend-config
 data:
   PORT: "3000" # must match targetPort in service.yaml
+  # database connection (standard libpq variables); the password comes from the Secret todo-postgres
+  PGHOST: todo-postgres-svc
+  PGPORT: "5432"
+  PGUSER: todo # postgres.yaml creates this user ...
+  PGDATABASE: todo # ... and this database from the same two values

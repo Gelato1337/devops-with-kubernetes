@@ -27,7 +27,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 2.5 | Documentation and ConfigMaps | [2.5](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.5/log_output) |
 | 2.6 | The project, step 10 | [2.6](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.6/todo_app) |
 | 2.7 | Stateful applications | [2.7](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.7/ping-pong) |
-| 2.8 | The project, step 11 | |
+| 2.8 | The project, step 11 | [2.8](https://github.com/Gelato1337/devops-with-kubernetes/tree/2.8/todo_backend) |
 | 2.9 | The project, step 12 | |
 | 2.10 | The project, step 13 | |
 | 3.1 | Pingpong GKE | |
