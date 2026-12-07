@@ -76,3 +76,18 @@ Back up by hand / look at the backups:
 kubectl create job -n production --from=cronjob/todo-backup-cronjob todo-backup-manual
 kubectl logs -n production job/todo-backup-manual        # Backup written: /backups/todo-<time>.sql.gz (... bytes)
 ```
+
+## Test (2026-12-08)
+
+1. Setup commit `385de2f` → run on `main` → "Release the project 385de2f to staging" → `project-staging` Synced and
+   Healthy. A todo created at http://staging.todo.localhost:8081 was only logged by the broadcaster
+   (`would broadcast (log mode): ...`); staging has no backup CronJob.
+2. Tag `v1.0.0` → run for the tag → "Release the project v1.0.0 to production" → `project-production` Synced and
+   Healthy. The todos of the 4.8 environment (namespace `project`) were copied over with
+   `pg_dump --data-only --table=todos | psql`, then that environment was deleted. A new todo reached the (mock)
+   chat: `sent to discord (HTTP 204)`. A manual backup Job wrote `todo-20261207T233746Z.sql.gz` (1324 bytes,
+   contains the todos).
+3. Code change on `main` (`7bed1a8`, the list headings show counts) → only staging changed:
+   staging `todo-app:7bed1a8...` with "Todo (1)", production still `todo-app:v1.0.0` without counts.
+4. Tag `v1.0.1` → "Release the project v1.0.1 to production" (base `?ref=v1.0.1`, images `v1.0.1`) → production runs
+   `todo-app:v1.0.1` and shows "Todo (18)", "Done (3)".
