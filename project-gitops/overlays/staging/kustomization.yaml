@@ -5,13 +5,26 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: staging
 resources:
-  - ../../base # the base on main: staging always runs the newest configuration
+- ../../base
 patches:
-  - path: configmaps.yaml
-  - target:
-      kind: Ingress
-      name: todo-app-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: staging.todo.localhost
+- path: configmaps.yaml
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: staging.todo.localhost
+  target:
+    kind: Ingress
+    name: todo-app-ingress
+images:
+- name: broadcaster
+  newName: ghcr.io/gelato1337/broadcaster
+  newTag: 385de2fe47e7568064079d54102bdbdeb1408fe8
+- name: todo-app
+  newName: ghcr.io/gelato1337/todo-app
+  newTag: 385de2fe47e7568064079d54102bdbdeb1408fe8
+- name: todo-backend
+  newName: ghcr.io/gelato1337/todo-backend
+  newTag: 385de2fe47e7568064079d54102bdbdeb1408fe8
+- name: wiki-todo
+  newName: ghcr.io/gelato1337/wiki-todo
+  newTag: 385de2fe47e7568064079d54102bdbdeb1408fe8
