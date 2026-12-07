@@ -1,0 +1,13 @@
+# Log output as one Kustomize configuration: what ArgoCD deploys (4.7, GitOps).
+#   kubectl kustomize log_output     # show the result
+# The manifests name the local images (log-output-writer:1.10, ...), so `kubectl apply -f manifests/` still works with
+# images imported into k3d. Here the images are replaced with the ones built by the GitHub Actions workflow
+# (../.github/workflows/log-output.yaml), which also writes the new tag below with `kustomize edit set image`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: exercises
+resources:
+  - manifests/configmap.yaml
+  - manifests/deployment.yaml
+  - manifests/service.yaml
+  - manifests/ingress.yaml

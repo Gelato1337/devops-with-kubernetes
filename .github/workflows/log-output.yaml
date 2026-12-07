@@ -1,0 +1,87 @@
+# GitOps for Log output (4.7): build both images, push them to GitHub Container Registry, and commit the new image
+# tags to log_output/kustomization.yaml. ArgoCD (in the cluster) sees the commit and deploys it; this workflow never
+# talks to the cluster.
+name: Release log output
+
+on:
+  push:
+    branches:
+      - main
+    paths: # only when the code changes; manifest-only changes need no new image (ArgoCD applies them directly)
+      - 'log_output/writer/**'
+      - 'log_output/reader/**'
+      - '.github/workflows/log-output.yaml'
+
+permissions:
+  contents: write # commit the new image tags (GITHUB_TOKEN; its pushes do not start new workflow runs)
+  packages: write # push to ghcr.io
+
+concurrency: # one release of log output at a time
+  group: log-output-release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/gelato1337 # image names must be lowercase
+
+jobs:
+  build-publish-commit:
+    name: Build, push and update kustomization
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU (to build arm64 images on the amd64 runner)
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Both platforms: the k3d cluster on the Mac is arm64, GKE nodes were amd64.
+      - name: Build and push the writer
+        uses: docker/build-push-action@v7
+        with:
+          context: log_output/writer
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.REGISTRY }}/log-output-writer:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+      - name: Build and push the reader
+        uses: docker/build-push-action@v7
+        with:
+          context: log_output/reader
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.REGISTRY }}/log-output-reader:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v3
+
+      - name: Use the new images
+        working-directory: log_output
+        run: |-
+          kustomize edit set image \
+            log-output-writer=$REGISTRY/log-output-writer:$GITHUB_SHA \
+            log-output-reader=$REGISTRY/log-output-reader:$GITHUB_SHA
+          cat kustomization.yaml
+
+      - name: Commit kustomization.yaml
+        run: |-
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add log_output/kustomization.yaml
+          git diff --cached --quiet && { echo "kustomization.yaml already up to date"; exit 0; }
+          git commit -m "Release log output ${GITHUB_SHA::7}"
+          # another release may have pushed meanwhile: rebase and retry
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1

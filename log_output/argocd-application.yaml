@@ -1,0 +1,20 @@
+# The ArgoCD Application for Log output (4.7). Apply once: kubectl apply -n argocd -f argocd-application.yaml
+# ArgoCD then polls this repository (every 3 min by default) and makes the cluster match log_output/ on main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: log-output
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Gelato1337/devops-with-kubernetes # public: no credentials needed
+    path: log_output # has kustomization.yaml, so ArgoCD runs kustomize build here
+    targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc # the cluster ArgoCD runs in
+    namespace: exercises
+  syncPolicy:
+    automated:
+      prune: true # objects removed from git are removed from the cluster
+      selfHeal: true # manual changes in the cluster are reverted to what git says
