@@ -6,7 +6,7 @@ Each exercise has a GitHub release tagged with its number; the link points to th
 |---|---|---|
 | 1.1 | Getting started | [1.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.1/log_output) |
 | 1.2 | The project, step 1 | [1.2](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.2/todo_app) |
-| 1.3 | Declarative approach | |
+| 1.3 | Declarative approach | [1.3](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.3/log_output) |
 | 1.4 | The project, step2 | |
 | 1.5 | The project, step 3 | |
 | 1.6 | The project, step 4 | |
