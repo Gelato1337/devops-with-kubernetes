@@ -1,9 +1,12 @@
 """Todo backend: stores the todos of the project in Postgres. GET /todos lists them, POST /todos adds one.
+GET /healthz answers 200 only while the database works (readiness probe).
 Every request and every todo sent to it is logged to stdout (collected by Loki in the cluster)."""
 import logging
 import os
 import sys
+import threading
 import time
+from contextlib import asynccontextmanager
 
 import psycopg
 import uvicorn
@@ -37,7 +40,8 @@ def connect() -> psycopg.Connection:
 
 
 def init_db() -> None:
-    """Create the table if it is missing. Wait until the database accepts connections."""
+    """Create the table if it is missing. Wait until the database accepts connections.
+    Runs in a background thread, so the HTTP server (and its /healthz) is up from the start."""
     while True:
         try:
             with connect() as conn:
@@ -47,6 +51,7 @@ def init_db() -> None:
                         content TEXT NOT NULL,
                         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
                     )""")
+            print("Database ready", flush=True)
             return
         except psycopg.OperationalError as err:
             print(f"Database not ready, retrying in 3 s: {err}".strip(), flush=True)
@@ -57,12 +62,32 @@ class NewTodo(BaseModel):
     content: str
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    threading.Thread(target=init_db, daemon=True).start()
+    print(f"Server started in port {PORT}", flush=True)
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/healthz")
+def healthz() -> dict:
+    """Readiness probe: 200 only when the database answers and the todos table exists. Read-only."""
+    try:
+        with connect() as conn:
+            conn.execute("SELECT 1 FROM todos LIMIT 1")
+    except psycopg.Error as err:
+        raise HTTPException(status_code=500, detail=f"Database not available: {err}".strip())
+    return {"status": "ok"}
 
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    """Request log: one line per request with method, path, status and duration."""
+    """Request log: one line per request with method, path, status and duration (not for the probes)."""
+    if request.url.path == "/healthz":
+        return await call_next(request)  # kubelet probes every few seconds would flood the log
     start = time.perf_counter()
     response = await call_next(request)
     ms = (time.perf_counter() - start) * 1000
@@ -103,6 +128,4 @@ def create_todo(todo: NewTodo) -> dict:
 
 
 if __name__ == "__main__":
-    init_db()
-    print(f"Server started in port {PORT}", flush=True)
     uvicorn.run(app, host="0.0.0.0", port=PORT, access_log=False)  # the middleware above logs requests

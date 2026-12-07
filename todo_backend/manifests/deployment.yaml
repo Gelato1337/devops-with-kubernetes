@@ -15,8 +15,16 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.10
+          image: todo-backend:4.2
           imagePullPolicy: IfNotPresent
+          # Ready only while the database answers (4.2). No livenessProbe: a restart would not fix the database.
+          readinessProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 6
+            httpGet:
+              path: /healthz
+              port: 3000
           envFrom: # every key of the ConfigMap becomes an env variable
             - configMapRef:
                 name: todo-backend-config

@@ -12,6 +12,12 @@ A FastAPI web server. It prints `Server started in port NNNN` on startup.
   `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
   image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
   image survives container crashes and pod restarts.
+- `GET /healthz` (**livenessProbe**) answers 200, or 500 after the app was broken. `GET /readyz` (**readinessProbe**)
+  answers 200 only if the app is not broken and the backend's `/healthz` answers (= the backend is connected to the
+  database). The probe requests are kept out of the access log.
+- `POST /break` (the **Break the app** button at the bottom of the page, 4.2) makes the app unhealthy on purpose: every
+  normal request then gets a 500 "The app is broken" page. The livenessProbe fails 3 times 5 s apart, the kubelet
+  restarts the container (RESTARTS +1), and the new process is healthy again (the flag lives only in memory).
 
 Configuration: environment variables only, all required (the code has no defaults and stops with
 `Missing required environment variable ...` if one is missing). In Kubernetes they come from the ConfigMap
@@ -29,9 +35,9 @@ Configuration: environment variables only, all required (the code has no default
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:2.10 .
+docker build -t todo-app:4.2 .
 docker run --rm -p 3000:3000 -e PORT=3000 -e CACHE_DIR=/tmp/cache -e IMAGE_URL=https://picsum.photos/1200 \
-  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:2.10
+  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:4.2
 # short TTL for testing; without a backend at TODO_BACKEND_URL the page says that the todo list is not available
 # open http://localhost:3000
 ```
@@ -49,7 +55,7 @@ Everything of the project (todo app, todo backend, the image-cache claim) is in 
 kubectl create namespace project                              # once
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
-k3d image import todo-app:2.10 -c k3s-default
+k3d image import todo-app:4.2 -c k3s-default
 kubectl apply -f ../todo_backend/manifests/   # the backend
 kubectl apply -f manifests/
 kubectl get all,ing -n project
@@ -76,4 +82,16 @@ For debugging, a port-forward also works (stop it with Ctrl+C afterwards):
 ```sh
 kubectl port-forward -n project deployment/todo-app-dep 3003:3000
 # open http://localhost:3003
+```
+
+### Testing the probes (4.2)
+
+```sh
+curl -X POST todo.localhost:8081/break                 # or press "Break the app"
+curl -s -o /dev/null -w '%{http_code}\n' todo.localhost:8081/      # 500
+kubectl get po -n project -l app=todo-app -w            # ~15 s later RESTARTS 1, then READY 1/1 again
+kubectl describe pod -n project -l app=todo-app | grep -E 'Unhealthy|Killing'
+kubectl scale -n project statefulset/todo-postgres-ss --replicas=0   # database down:
+kubectl get po -n project                               # backend 0/1 and todo app 0/1 (not restarted)
+kubectl scale -n project statefulset/todo-postgres-ss --replicas=1   # both ready again by themselves
 ```

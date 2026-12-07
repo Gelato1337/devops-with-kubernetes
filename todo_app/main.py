@@ -1,6 +1,9 @@
-"""Todo app (the course project)."""
+"""Todo app (the course project).
+GET /healthz (liveness) and GET /readyz (readiness) are for the kubelet's probes; POST /break makes the app unhealthy
+on purpose (4.2), and the livenessProbe then restarts the container."""
 import html
 import json
+import logging
 import os
 import sys
 import threading
@@ -11,8 +14,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, Form, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 
 def require_env(name: str) -> str:
@@ -33,6 +36,15 @@ TODO_MAX_LENGTH = int(require_env("TODO_MAX_LENGTH"))
 IMAGE_FILE = CACHE_DIR / "image.jpg"
 META_FILE = CACHE_DIR / "image-meta.json"
 image_lock = threading.Lock()  # one request at a time decides whether to fetch
+is_healthy = True  # set to False by the "Break the app" button; only a restart makes it True again
+
+BROKEN_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Todo app</title></head>
+<body style="font-family: sans-serif; max-width: 640px; margin: 2rem auto;">
+<h1>The app is broken</h1>
+<p>Someone pressed "Break the app". The livenessProbe notices it within ~15 s and Kubernetes restarts the container.</p>
+</body></html>
+"""
 
 INDEX_HTML = """<!doctype html>
 <html lang="en">
@@ -64,6 +76,10 @@ INDEX_HTML = """<!doctype html>
     </ul>
 
     <p>DevOps with Kubernetes 2026</p>
+
+    <form action="/break" method="post">
+      <button type="submit">Break the app</button>
+    </form>
 
     <script>
       // maxlength already stops typing past the limit; this only shows the count.
@@ -119,14 +135,60 @@ def ensure_image() -> None:
             print(f"Image fetch failed, keeping the old image: {err}", flush=True)
 
 
+class NoProbeLogs(logging.Filter):
+    """Keep the kubelet's probe requests (every few seconds) out of the access log."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return "/healthz" not in message and "/readyz" not in message
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    logging.getLogger("uvicorn.access").addFilter(NoProbeLogs())
     print(f"Server started in port {PORT}", flush=True)
     yield
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def broken_app(request: Request, call_next):
+    """After "Break the app" every normal request fails; only the probe endpoints still answer (with 500)."""
+    if not is_healthy and request.url.path not in ("/healthz", "/readyz"):
+        return HTMLResponse(BROKEN_HTML, status_code=500)
+    return await call_next(request)
+
+
+@app.get("/healthz")
+def healthz() -> JSONResponse:
+    """livenessProbe: is this process still working? Fails only after "Break the app" (then the kubelet restarts
+    the container). It does not check the backend: a database outage must not restart the todo app."""
+    if not is_healthy:
+        return JSONResponse({"status": "unhealthy"}, status_code=500)
+    return JSONResponse({"status": "ok"})
+
+
+@app.get("/readyz")
+def readyz() -> JSONResponse:
+    """readinessProbe: healthy, and the backend answers its own /healthz (= the backend is connected to the
+    database). While not ready, the Service sends no traffic here."""
+    if not is_healthy:
+        return JSONResponse({"status": "unhealthy"}, status_code=500)
+    try:
+        backend_request("GET", "/healthz")
+    except OSError as err:
+        return JSONResponse({"status": "backend or database not available", "error": str(err)}, status_code=500)
+    return JSONResponse({"status": "ok"})
+
+
+@app.post("/break")
+def break_app() -> RedirectResponse:
+    global is_healthy
+    is_healthy = False
+    print("The app was broken on purpose (POST /break); /healthz answers 500 from now on", flush=True)
+    return RedirectResponse("/", status_code=303)
 
 
 def backend_request(method: str, path: str, body: dict | None = None):

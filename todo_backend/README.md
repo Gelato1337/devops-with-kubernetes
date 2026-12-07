@@ -7,6 +7,7 @@ never does.
 |---|---|---|
 | `GET /todos` | | `[{"id": 1, "content": "..."}, ...]` |
 | `POST /todos` | `{"content": "..."}` | `201` + the new todo; `400` if the todo is empty or longer than `TODO_MAX_LENGTH` (140) |
+| `GET /healthz` | | `200` while the database answers and the table exists, else `500` (readiness probe, 4.2; not logged) |
 
 Logging (stdout, collected into Loki by the monitoring stack in `../monitoring/`):
 
@@ -18,8 +19,9 @@ Logging (stdout, collected into Loki by the monitoring stack in `../monitoring/`
 
 A very long todo is cut to 300 characters in the log.
 
-The todos are in the table `todos` (`id`, `content`, `created_at`), created at startup if missing. The app waits until
-the database accepts connections before it starts serving.
+The todos are in the table `todos` (`id`, `content`, `created_at`), created at startup if missing. Since 4.2 the HTTP
+server starts at once and a background thread waits until the database accepts connections; until then `/healthz`
+answers 500 and the readinessProbe keeps the pod out of the Service.
 
 Configuration: env variables only, all required (the code has no defaults and stops if one is missing).
 
@@ -40,7 +42,7 @@ All in the namespace `project`.
 | File | What |
 |---|---|
 | `manifests/configmap.yaml` | `todo-backend-config` (above) |
-| `manifests/deployment.yaml` | the backend; env from the ConfigMap, `PGPASSWORD` from the Secret |
+| `manifests/deployment.yaml` | the backend; env from the ConfigMap, `PGPASSWORD` from the Secret, readinessProbe on `/healthz` |
 | `manifests/service.yaml` | ClusterIP `todo-backend-svc`, port 2345 -> 3000 (no Ingress: internal only) |
 | `manifests/postgres.yaml` | headless Service `todo-postgres-svc` + StatefulSet `todo-postgres-ss` (1 replica, `postgres:18.7-alpine`, 100 Mi `local-path` volume). User and database name are read from the same ConfigMap, the password from the Secret |
 | `secrets/postgres-secret.enc.yaml` | Secret `todo-postgres` (`POSTGRES_PASSWORD`), **encrypted with SOPS + age** |
@@ -51,8 +53,8 @@ All in the namespace `project`.
 kubectl create namespace project            # once
 export SOPS_AGE_KEY_FILE=/path/to/key.txt   # the age private key, never in this repo
 sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
-docker build -t todo-backend:2.10 .
-k3d image import todo-backend:2.10 -c k3s-default
+docker build -t todo-backend:4.2 .
+k3d image import todo-backend:4.2 -c k3s-default
 kubectl apply -f manifests/
 kubectl get pods,pvc -n project
 kubectl logs -n project deploy/todo-backend-dep
@@ -68,9 +70,9 @@ kubectl run -n project -i --rm --restart=Never --image busybox:1.37 bb -- wget -
 ## Run locally
 
 ```sh
-docker build -t todo-backend:2.10 .
+docker build -t todo-backend:4.2 .
 docker run --rm -p 3001:3000 -e PORT=3000 -e TODO_MAX_LENGTH=140 -e PGHOST=host.docker.internal -e PGPORT=5432 -e PGUSER=todo \
-  -e PGDATABASE=todo -e PGPASSWORD=... todo-backend:2.10     # needs a Postgres reachable at PGHOST
+  -e PGDATABASE=todo -e PGPASSWORD=... todo-backend:4.2     # needs a Postgres reachable at PGHOST
 curl -X POST -H 'Content-Type: application/json' -d '{"content":"Buy milk"}' localhost:3001/todos
 curl localhost:3001/todos
 curl -H 'Content-Type: application/json' -d "{\"content\":\"$(printf 'x%.0s' $(seq 141))\"}" localhost:3001/todos  # 400

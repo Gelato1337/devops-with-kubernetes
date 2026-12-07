@@ -19,8 +19,24 @@ spec:
             claimName: todo-app-claim # defined in ../../volumes/
       containers:
         - name: todo-app
-          image: todo-app:2.10
+          image: todo-app:4.2
           imagePullPolicy: IfNotPresent
+          # Ready (gets traffic) only when the app is healthy and the backend is connected to the database (4.2).
+          readinessProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 6 # /readyz itself waits up to 5 s for the backend
+            httpGet:
+              path: /readyz
+              port: 3000
+          # Restarted when broken ("Break the app"): 3 failures 5 s apart, so within ~15 s (4.2).
+          livenessProbe:
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: 3000
           envFrom: # every key of the ConfigMap becomes an env variable
             - configMapRef:
                 name: todo-app-config

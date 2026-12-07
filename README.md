@@ -43,7 +43,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 3.11 | The project, step 19 | [3.11](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.11/project) |
 | 3.12 | The project, step 20 | [3.12](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.12/project) |
 | 4.1 | Readines probe | [4.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.1/ping-pong) |
-| 4.2 | The project, step 21 | |
+| 4.2 | The project, step 21 | [4.2](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.2/todo_app) |
 | 4.3 | Prometheus | |
 | 4.4 | Your canary | |
 | 4.5 | The project, step 22 | |
