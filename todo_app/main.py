@@ -82,7 +82,7 @@ INDEX_HTML = """<!doctype html>
 {done_items}
     </ul>
 
-    <p>DevOps with Kubernetes 2026 · deployed with GitOps (ArgoCD)</p>
+    <p>DevOps with Kubernetes 2026 · deployed with GitOps (ArgoCD, separate configuration repository)</p>
 
     <form action="/break" method="post">
       <button type="submit">Break the app</button>
