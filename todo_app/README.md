@@ -2,32 +2,36 @@
 
 A FastAPI web server. It prints `Server started in port NNNN` on startup.
 
-- `GET /` serves the HTML page: the image, a form for a new todo (at most 140 characters, enforced with `maxlength`
-  and shown with a counter) and the list of todos. The page is rendered on the server: the todos are fetched from the
+- `GET /` serves the HTML page: the image, a form for a new todo (at most `TODO_MAX_LENGTH` = 140 characters,
+  enforced with `maxlength` and shown with a counter) and the list of todos. The page is rendered on the server: the todos are fetched from the
   todo backend (`../todo_backend`, `GET /todos`) for every page load.
 - `POST /todos` receives the form, passes the todo to the backend as JSON (`POST /todos`) and redirects back to `/`
   (Post/Redirect/Get, so reloading the page does not send the todo again).
-- `GET /image` serves a random image from [Lorem Picsum](https://picsum.photos/1200). The image is cached in
+- `GET /image` serves a random image from `IMAGE_URL` ([Lorem Picsum](https://picsum.photos/1200)). The image is cached in
   `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
   image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
   image survives container crashes and pod restarts.
 
-Environment variables:
+Configuration: environment variables only, all required (the code has no defaults and stops with
+`Missing required environment variable ...` if one is missing). In Kubernetes they come from the ConfigMap
+`todo-app-config` (`manifests/configmap.yaml`) through `envFrom`.
 
-| Variable | Default | Meaning |
+| Variable | Value in the ConfigMap | Meaning |
 |---|---|---|
 | `PORT` | `3000` | port to listen on |
 | `CACHE_DIR` | `/usr/src/app/files` | where `image.jpg` and `image-meta.json` are kept |
 | `IMAGE_URL` | `https://picsum.photos/1200` | image source |
 | `IMAGE_TTL_SECONDS` | `600` | how long one image is kept |
 | `TODO_BACKEND_URL` | `http://todo-backend-svc:2345` | where the todo backend is |
+| `TODO_MAX_LENGTH` | `140` | longest todo the form accepts |
 
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:2.2 .
-docker run --rm -p 3000:3000 -e IMAGE_TTL_SECONDS=10 todo-app:2.2   # short TTL for testing
-# without a backend at TODO_BACKEND_URL the page says that the todo list is not available
+docker build -t todo-app:2.6 .
+docker run --rm -p 3000:3000 -e PORT=3000 -e CACHE_DIR=/tmp/cache -e IMAGE_URL=https://picsum.photos/1200 \
+  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:2.6
+# short TTL for testing; without a backend at TODO_BACKEND_URL the page says that the todo list is not available
 # open http://localhost:3000
 ```
 
@@ -44,15 +48,15 @@ Everything of the project (todo app, todo backend, the image-cache claim) is in 
 kubectl create namespace project                              # once
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
-k3d image import todo-app:2.2 -c k3s-default
+k3d image import todo-app:2.6 -c k3s-default
 kubectl apply -f ../todo_backend/manifests/   # the backend
 kubectl apply -f manifests/
 kubectl get all,ing -n project
 kubectl logs -n project deployment/todo-app-dep
 ```
 
-Manifests: `deployment.yaml` (mounts claim `todo-app-claim` at `/usr/src/app/files`), `service.yaml` (ClusterIP,
-port 2345 -> 3000), `ingress.yaml`. The Ingress has the host rule `todo.localhost` so that the project can run side by
+Manifests: `configmap.yaml` (all settings), `deployment.yaml` (env from the ConfigMap; mounts claim
+`todo-app-claim` at `/usr/src/app/files`), `service.yaml` (ClusterIP, port 2345 -> 3000), `ingress.yaml`. The Ingress has the host rule `todo.localhost` so that the project can run side by
 side with the Log output app (which owns plain `localhost:8081/`): open http://todo.localhost:8081
 (`*.localhost` resolves to 127.0.0.1; if your browser does not, use `curl -H 'Host: todo.localhost' localhost:8081`).
 

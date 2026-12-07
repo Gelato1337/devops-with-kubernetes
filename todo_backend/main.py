@@ -1,12 +1,22 @@
 """Todo backend: stores the todos of the project. GET /todos lists them, POST /todos adds one."""
 import os
+import sys
 import threading
 
 import uvicorn
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-PORT = int(os.environ.get("PORT", "3000"))
+
+def require_env(name: str) -> str:
+    """All configuration comes from env variables (a ConfigMap in Kubernetes); there are no defaults in the code."""
+    value = os.environ.get(name)
+    if not value:
+        sys.exit(f"Missing required environment variable {name}")
+    return value
+
+
+PORT = int(require_env("PORT"))
 
 todos: list[dict] = []  # in memory for now; a database comes later
 todos_lock = threading.Lock()

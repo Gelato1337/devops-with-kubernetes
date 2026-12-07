@@ -19,17 +19,11 @@ spec:
             claimName: todo-app-claim # defined in ../../volumes/
       containers:
         - name: todo-app
-          image: todo-app:2.2
+          image: todo-app:2.6
           imagePullPolicy: IfNotPresent
-          env:
-            - name: PORT
-              value: "3000"
-            - name: CACHE_DIR
-              value: /usr/src/app/files
-            - name: IMAGE_TTL_SECONDS
-              value: "600"
-            - name: TODO_BACKEND_URL # the todo-backend Service, found through cluster DNS
-              value: http://todo-backend-svc:2345
+          envFrom: # every key of the ConfigMap becomes an env variable
+            - configMapRef:
+                name: todo-app-config
           volumeMounts:
             - name: image-cache
-              mountPath: /usr/src/app/files
+              mountPath: /usr/src/app/files # = CACHE_DIR in configmap.yaml

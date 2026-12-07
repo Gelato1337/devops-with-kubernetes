@@ -2,6 +2,7 @@
 import html
 import json
 import os
+import sys
 import threading
 import time
 import urllib.request
@@ -12,18 +13,25 @@ import uvicorn
 from fastapi import FastAPI, Form, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
-PORT = int(os.environ.get("PORT", "3000"))
-CACHE_DIR = Path(os.environ.get("CACHE_DIR", "/usr/src/app/files"))  # a persistent volume in Kubernetes
-IMAGE_URL = os.environ.get("IMAGE_URL", "https://picsum.photos/1200")
-IMAGE_TTL_SECONDS = int(os.environ.get("IMAGE_TTL_SECONDS", "600"))  # 10 minutes
-# The todos are kept by the todo-backend service, reached through its Service name.
-TODO_BACKEND_URL = os.environ.get("TODO_BACKEND_URL", "http://todo-backend-svc:2345")
+
+def require_env(name: str) -> str:
+    """All configuration comes from env variables (a ConfigMap in Kubernetes); there are no defaults in the code."""
+    value = os.environ.get(name)
+    if not value:
+        sys.exit(f"Missing required environment variable {name}")
+    return value
+
+
+PORT = int(require_env("PORT"))
+CACHE_DIR = Path(require_env("CACHE_DIR"))  # a persistent volume in Kubernetes
+IMAGE_URL = require_env("IMAGE_URL")
+IMAGE_TTL_SECONDS = int(require_env("IMAGE_TTL_SECONDS"))
+TODO_BACKEND_URL = require_env("TODO_BACKEND_URL")  # the todo-backend service
+TODO_MAX_LENGTH = int(require_env("TODO_MAX_LENGTH"))
 
 IMAGE_FILE = CACHE_DIR / "image.jpg"
 META_FILE = CACHE_DIR / "image-meta.json"
 image_lock = threading.Lock()  # one request at a time decides whether to fetch
-
-TODO_MAX_LENGTH = 140
 
 INDEX_HTML = """<!doctype html>
 <html lang="en">
@@ -40,7 +48,7 @@ INDEX_HTML = """<!doctype html>
   </head>
   <body>
     <h1>The project App</h1>
-    <img src="/image" alt="Random image from Lorem Picsum, changes every 10 minutes">
+    <img src="/image" alt="Random image, changes every {image_minutes} minutes">
 
     <form id="todo-form" action="/todos" method="post">
       <input id="todo-input" name="content" type="text" maxlength="{max_length}" required
@@ -57,7 +65,7 @@ INDEX_HTML = """<!doctype html>
     <p>DevOps with Kubernetes 2026</p>
 
     <script>
-      // maxlength already stops typing past {max_length} characters; this only shows the count.
+      // maxlength already stops typing past the limit; this only shows the count.
       const input = document.getElementById("todo-input");
       const counter = document.getElementById("counter");
       input.addEventListener("input", () => {{
@@ -139,7 +147,8 @@ def index() -> str:
         todos = []
         backend_error = "<p><strong>The todo list is not available right now.</strong></p>"
     todo_items = "\n".join(f"      <li>{html.escape(todo['content'])}</li>" for todo in todos)
-    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items, backend_error=backend_error)
+    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items, backend_error=backend_error,
+                             image_minutes=round(IMAGE_TTL_SECONDS / 60))
 
 
 @app.post("/todos")
