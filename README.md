@@ -1,0 +1,60 @@
+# DevOps with Kubernetes 2026 – exercise submissions
+
+Each exercise has a GitHub release tagged with its number; the link points to the app directory in that release.
+
+| Exercise | Title | Link |
+|---|---|---|
+| 1.1 | Getting started | |
+| 1.2 | The project, step 1 | |
+| 1.3 | Declarative approach | |
+| 1.4 | The project, step2 | |
+| 1.5 | The project, step 3 | |
+| 1.6 | The project, step 4 | |
+| 1.7 | External access with Ingress | |
+| 1.8 | The project, step 5 | |
+| 1.9 | More services | |
+| 1.10 | Even more services | |
+| 1.11 | Persisting data | |
+| 1.12 | The project, step 6 | |
+| 1.13 | The project, step 7 | |
+| 2.1 | Connecting pods | |
+| 2.2 | The project, step 8 | |
+| 2.3 | Keep them separated | |
+| 2.4 | The project, step 9 | |
+| 2.5 | Documentation and ConfigMaps | |
+| 2.6 | The project, step 10 | |
+| 2.7 | Stateful applications | |
+| 2.8 | The project, step 11 | |
+| 2.9 | The project, step 12 | |
+| 2.10 | The project, step 13 | |
+| 3.1 | Pingpong GKE | |
+| 3.2 | Back to Ingress | |
+| 3.3 | To the Gateway | |
+| 3.4 | Rewritten routing | |
+| 3.5 | The project, step 14 | |
+| 3.6 | The project, step 15 | |
+| 3.7 | The project, step 16 | |
+| 3.8 | The project, step 17 | |
+| 3.9 | DBaaS vs DIY | |
+| 3.10 | The project, step 18 | |
+| 3.11 | The project, step 19 | |
+| 3.12 | The project, step 20 | |
+| 4.1 | Readines probe | |
+| 4.2 | The project, step 21 | |
+| 4.3 | Prometheus | |
+| 4.4 | Your canary | |
+| 4.5 | The project, step 22 | |
+| 4.6 | The project, step 23 | |
+| 4.7 | Baby steps to GitOps | |
+| 4.8 | The project, step 24 | |
+| 4.9 | The project, step 25 | |
+| 4.10 | The project, the grande finale | |
+| 5.1 | DIY CRD & Controller | |
+| 5.2 | Getting started with Istio service mesh | |
+| 5.3 | Log app, the Service Mesh Edition | |
+| 5.4 | Wikipedia with init and sidecar | |
+| 5.5 | Platform comparison | |
+| 5.6 | Trying serverless | |
+| 5.7 | Deploy to serverless | |
+| 5.8 | Landscape | |
+| 5.9 | The end | |
