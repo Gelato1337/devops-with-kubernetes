@@ -5,6 +5,7 @@ import os
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -156,6 +157,12 @@ def create_todo(content: str = Form(...)) -> RedirectResponse:
     # The HTML form posts here; the todo is passed on to the backend as JSON.
     try:
         backend_request("POST", "/todos", {"content": content})
+    except urllib.error.HTTPError as err:
+        if 400 <= err.code < 500:  # the backend refused the todo (e.g. too long): pass its message on
+            detail = json.load(err).get("detail", "The todo was not accepted")
+            raise HTTPException(status_code=err.code, detail=detail)
+        print(f"Could not send the todo to {TODO_BACKEND_URL}: {err}", flush=True)
+        raise HTTPException(status_code=502, detail="The todo could not be saved")
     except OSError as err:
         print(f"Could not send the todo to {TODO_BACKEND_URL}: {err}", flush=True)
         raise HTTPException(status_code=502, detail="The todo could not be saved")

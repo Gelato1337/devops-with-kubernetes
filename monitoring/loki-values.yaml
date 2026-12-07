@@ -1,0 +1,32 @@
+# grafana/loki: single instance with filesystem storage (the material's settings), plus the caches, canary and
+# test pod switched off. The chunks cache alone asks for 8 GB of memory by default and would never fit.
+deploymentMode: SingleBinary
+
+singleBinary:
+  replicas: 1
+  persistence:
+    size: 2Gi # (added) default 10Gi
+
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+
+loki:
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  useTestSchema: true
+
+# (added) memory savers
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false

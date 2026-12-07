@@ -1,0 +1,18 @@
+# prometheus-community/prometheus: the material's settings + small changes for a laptop k3d cluster.
+alertmanager:
+  enabled: false
+
+# (changed) the material says "pushgateway:", but in chart 31 the key is "prometheus-pushgateway:"; with the old key
+# the Pushgateway is still installed.
+prometheus-pushgateway:
+  enabled: false
+
+server:
+  remoteWrite: []
+  retention: 2d # (added) keep two days of metrics; the default is 15d
+  persistentVolume:
+    size: 2Gi # (added) default 8Gi
+
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: false # (added) k3d nodes are Docker containers whose / is not a shared mount; mounting it fails

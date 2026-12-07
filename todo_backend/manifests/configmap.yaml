@@ -6,6 +6,7 @@ metadata:
   name: todo-backend-config
 data:
   PORT: "3000" # must match targetPort in service.yaml
+  TODO_MAX_LENGTH: "140" # longer todos are refused with 400 (and logged as todo_rejected)
   # database connection (standard libpq variables); the password comes from the Secret todo-postgres
   PGHOST: todo-postgres-svc
   PGPORT: "5432"

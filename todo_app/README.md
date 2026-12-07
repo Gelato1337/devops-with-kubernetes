@@ -6,7 +6,8 @@ A FastAPI web server. It prints `Server started in port NNNN` on startup.
   enforced with `maxlength` and shown with a counter) and the list of todos. The page is rendered on the server: the todos are fetched from the
   todo backend (`../todo_backend`, `GET /todos`) for every page load.
 - `POST /todos` receives the form, passes the todo to the backend as JSON (`POST /todos`) and redirects back to `/`
-  (Post/Redirect/Get, so reloading the page does not send the todo again).
+  (Post/Redirect/Get, so reloading the page does not send the todo again). If the backend refuses the todo (e.g.
+  longer than 140 characters, which the backend checks too), its `400` and message are passed on.
 - `GET /image` serves a random image from `IMAGE_URL` ([Lorem Picsum](https://picsum.photos/1200)). The image is cached in
   `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
   image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
@@ -28,9 +29,9 @@ Configuration: environment variables only, all required (the code has no default
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:2.6 .
+docker build -t todo-app:2.10 .
 docker run --rm -p 3000:3000 -e PORT=3000 -e CACHE_DIR=/tmp/cache -e IMAGE_URL=https://picsum.photos/1200 \
-  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:2.6
+  -e IMAGE_TTL_SECONDS=10 -e TODO_BACKEND_URL=http://host.docker.internal:3001 -e TODO_MAX_LENGTH=140 todo-app:2.10
 # short TTL for testing; without a backend at TODO_BACKEND_URL the page says that the todo list is not available
 # open http://localhost:3000
 ```
@@ -48,7 +49,7 @@ Everything of the project (todo app, todo backend, the image-cache claim) is in 
 kubectl create namespace project                              # once
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
-k3d image import todo-app:2.6 -c k3s-default
+k3d image import todo-app:2.10 -c k3s-default
 kubectl apply -f ../todo_backend/manifests/   # the backend
 kubectl apply -f manifests/
 kubectl get all,ing -n project

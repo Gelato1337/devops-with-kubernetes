@@ -1,0 +1,20 @@
+# grafana/grafana with Prometheus and Loki as data sources (the material's settings).
+# (changed) No adminPassword here: this repository is public. The chart then generates a random password into the
+# Secret "grafana":  kubectl get secret -n monitoring grafana -o jsonpath='{.data.admin-password}' | base64 -d
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://prom-prometheus-server
+        isDefault: true
+      - name: Loki
+        type: loki
+        access: proxy
+        url: http://loki-gateway.monitoring.svc.cluster.local
+        jsonData:
+          httpHeaderName1: X-Scope-OrgID
+        secureJsonData:
+          httpHeaderValue1: "1"

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.8
+          image: todo-backend:2.10
           imagePullPolicy: IfNotPresent
           envFrom: # every key of the ConfigMap becomes an env variable
             - configMapRef:

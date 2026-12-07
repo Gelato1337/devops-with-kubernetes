@@ -1,0 +1,21 @@
+# grafana/k8s-monitoring: one Alloy collector reads the pod log files on the node and sends them to Loki
+# (the material's settings, unchanged).
+cluster:
+  name: my-cluster
+
+destinations:
+  localLoki:
+    type: loki
+    url: http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push
+    tenantId: "1"
+
+podLogsViaLoki:
+  enabled: true
+  collector: alloy-singleton
+
+collectors:
+  alloy-singleton:
+    presets: [filesystem-log-reader]
+
+selfReporting:
+  enabled: false

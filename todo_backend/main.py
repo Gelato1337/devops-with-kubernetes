@@ -1,13 +1,18 @@
-"""Todo backend: stores the todos of the project in Postgres. GET /todos lists them, POST /todos adds one."""
+"""Todo backend: stores the todos of the project in Postgres. GET /todos lists them, POST /todos adds one.
+Every request and every todo sent to it is logged to stdout (collected by Loki in the cluster)."""
+import logging
 import os
 import sys
 import time
 
 import psycopg
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from psycopg.rows import dict_row
 from pydantic import BaseModel
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
+log = logging.getLogger("todo-backend")
 
 
 def require_env(name: str) -> str:
@@ -19,6 +24,8 @@ def require_env(name: str) -> str:
 
 
 PORT = int(require_env("PORT"))
+TODO_MAX_LENGTH = int(require_env("TODO_MAX_LENGTH"))
+LOGGED_CONTENT_MAX = 300  # a huge todo is cut in the log so that it cannot flood the logs
 # The database connection uses the standard libpq env variables, which psycopg reads by itself:
 # PGHOST, PGPORT, PGUSER, PGDATABASE (ConfigMap) and PGPASSWORD (Secret).
 for name in ("PGHOST", "PGPORT", "PGUSER", "PGDATABASE", "PGPASSWORD"):
@@ -53,6 +60,25 @@ class NewTodo(BaseModel):
 app = FastAPI()
 
 
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """Request log: one line per request with method, path, status and duration."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - start) * 1000
+    log.info('request method=%s path=%s status=%d duration_ms=%.1f client=%s',
+             request.method, request.url.path, response.status_code, ms,
+             request.client.host if request.client else "-")
+    return response
+
+
+def shown(content: str) -> str:
+    """The todo text for the log, quoted, and cut if very long."""
+    if len(content) > LOGGED_CONTENT_MAX:
+        content = content[:LOGGED_CONTENT_MAX] + "...(cut)"
+    return repr(content)
+
+
 @app.get("/todos")
 def list_todos() -> list[dict]:
     with connect() as conn:
@@ -61,12 +87,22 @@ def list_todos() -> list[dict]:
 
 @app.post("/todos", status_code=201)
 def create_todo(todo: NewTodo) -> dict:
+    length = len(todo.content)
+    if not todo.content.strip():
+        log.warning("todo_rejected reason=empty length=%d content=%s", length, shown(todo.content))
+        raise HTTPException(status_code=400, detail="A todo cannot be empty")
+    if length > TODO_MAX_LENGTH:
+        log.warning("todo_rejected reason=too_long length=%d max=%d content=%s",
+                    length, TODO_MAX_LENGTH, shown(todo.content))
+        raise HTTPException(status_code=400, detail=f"A todo can be at most {TODO_MAX_LENGTH} characters")
     with connect() as conn:
         # %s placeholders: psycopg sends the value separately, so a todo can never inject SQL
-        return conn.execute("INSERT INTO todos (content) VALUES (%s) RETURNING id, content", (todo.content,)).fetchone()
+        row = conn.execute("INSERT INTO todos (content) VALUES (%s) RETURNING id, content", (todo.content,)).fetchone()
+    log.info("todo_created id=%d length=%d content=%s", row["id"], length, shown(todo.content))
+    return row
 
 
 if __name__ == "__main__":
     init_db()
     print(f"Server started in port {PORT}", flush=True)
-    uvicorn.run(app, host="0.0.0.0", port=PORT)
+    uvicorn.run(app, host="0.0.0.0", port=PORT, access_log=False)  # the middleware above logs requests
