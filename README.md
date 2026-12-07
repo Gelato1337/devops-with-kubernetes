@@ -35,7 +35,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 3.3 | To the Gateway | [3.3](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.3/log_output) |
 | 3.4 | Rewritten routing | [3.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.4/ping-pong) |
 | 3.5 | The project, step 14 | [3.5](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.5/project) |
-| 3.6 | The project, step 15 | |
+| 3.6 | The project, step 15 | [3.6](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.6/.github/workflows) |
 | 3.7 | The project, step 16 | |
 | 3.8 | The project, step 17 | |
 | 3.9 | DBaaS vs DIY | [3.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.9/todo_backend) |

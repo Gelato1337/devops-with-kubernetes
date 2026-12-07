@@ -31,3 +31,21 @@ kubectl get svc -n project todo-app-svc --watch    # EXTERNAL-IP after about a m
 ```
 
 Then open `http://<EXTERNAL-IP>/`.
+
+## Automatic deployment (GitHub Actions)
+
+`../.github/workflows/project.yaml` runs on every push to a branch that changes the project (`todo_app/`,
+`todo_backend/`, `todo_cronjob/`, `project/` or the workflow itself). It
+
+1. logs in to Google Cloud with Workload Identity Federation (no key: GitHub's OIDC token is exchanged for a short
+   token of the service account `github-actions-sa`),
+2. builds the three images and pushes them to Artifact Registry, tagged `<branch>-<commit sha>`,
+3. runs `kustomize edit set image ...` so the kustomization points at the new images, and
+   `kustomize build . | kubectl apply -f -`,
+4. waits for the rollouts (`kubectl rollout status`).
+
+The repository secrets it needs: `GKE_PROJECT` (project id), `WORKLOAD_IDENTITY_PROVIDER`
+(`projects/<number>/locations/global/workloadIdentityPools/github-pool/providers/github-provider`) and
+`SERVICE_ACCOUNT` (`github-actions-sa@<project id>.iam.gserviceaccount.com`).
+
+The todo app's Deployment uses `strategy: Recreate`, because its image cache is a ReadWriteOnce disk.

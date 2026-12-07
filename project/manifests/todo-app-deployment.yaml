@@ -4,6 +4,11 @@ metadata:
   name: todo-app-dep
 spec:
   replicas: 1
+  # The image cache is a ReadWriteOnce disk: it can be attached to one node only. A rolling update starts the new pod
+  # before stopping the old one, and if the new one lands on another node it waits for the disk forever
+  # (Multi-Attach error). Recreate stops the old pod first.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: todo-app
