@@ -16,7 +16,7 @@ spec:
       containers:
         - name: ping-pong
           # amd64 build in Artifact Registry (GKE nodes are amd64, the local k3d nodes arm64)
-          image: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/ping-pong:3.2
+          image: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/ping-pong:3.4
           env:
             - name: PORT
               value: "3000"

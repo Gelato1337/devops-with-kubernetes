@@ -63,7 +63,7 @@ manifests/` (not recursive, it skips the subfolder) still deploys the k3d versio
 | `service.yaml` | ClusterIP | ClusterIP (was NodePort with the Ingress in 3.2) |
 | `ingress.yaml` | Traefik (k3s) | replaced by `gateway.yaml` + `route.yaml` (3.3) |
 | `gateway.yaml` | | Gateway `exercises-gateway`, class `gke-l7-global-external-managed`, HTTP port 80 |
-| `route.yaml` | | HTTPRoute: `/pingpong` to `ping-pong-svc`, `/` to `log-output-svc` |
+| `route.yaml` | | HTTPRoute: `/pingpong` to `ping-pong-svc` with the prefix rewritten to `/` (3.4), `/` to `log-output-svc` |
 | `configmap.yaml` | | identical |
 
 History: in 3.2 the GKE folder had `ingress.yaml` (same rules as the local one; GKE's Ingress controller builds a
@@ -89,4 +89,5 @@ curl http://<ADDRESS>/pingpong    # Ping-pong
 ```
 
 The load balancer's health check asks `GET /` from every backend and only sends traffic to those answering 200.
-Log output does at `/`; Ping-pong got a `GET /` answer in 3.2 for this (it serves the game at `/pingpong`).
+Log output does at `/`. Ping-pong serves the game at `/` since 3.4, so its health check is moved to `/healthz` with a
+`HealthCheckPolicy` (`../ping-pong/manifests/gke/healthcheck.yaml`).

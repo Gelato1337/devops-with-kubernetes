@@ -1,5 +1,5 @@
-"""Ping-pong: GET /pingpong answers "pong N" (N = number of earlier requests),
-GET /pings returns the current count as JSON for the Log output app, and GET / answers "ok" (health check).
+"""Ping-pong: GET / answers "pong N" (N = number of earlier requests),
+GET /pings returns the current count as JSON for the Log output app, and GET /healthz answers "ok" (health check).
 The count is kept in Postgres, so it survives restarts."""
 import json
 import os
@@ -50,10 +50,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if self.path == "/":
-                # Health check: a GKE Ingress load balancer only sends traffic to backends that answer 200 at /.
-                self.reply(b"ok\n", "text/plain; charset=utf-8")
-            elif self.path == "/pingpong":
+                # The game is at the root: the cluster's HTTPRoute maps the public /pingpong here (3.4).
                 self.reply(f"pong {next_pong()}\n".encode(), "text/plain; charset=utf-8")
+            elif self.path == "/healthz":
+                # For the load balancer's health check (HealthCheckPolicy), which must not count as a ping.
+                self.reply(b"ok\n", "text/plain; charset=utf-8")
             elif self.path == "/pings":
                 self.reply(json.dumps({"pongs": current_count()}).encode(), "application/json")
             else:

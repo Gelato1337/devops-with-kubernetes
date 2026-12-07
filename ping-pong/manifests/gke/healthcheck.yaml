@@ -1,0 +1,18 @@
+# GKE-specific: the Gateway's load balancer health-checks every backend, by default with GET / every 15 s.
+# Since 3.4 GET / is the game itself, so each health check would count as a ping (measured: +12 a minute with no
+# users). This policy points the health check of ping-pong-svc at /healthz instead.
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  namespace: exercises
+  name: ping-pong-healthcheck
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        requestPath: /healthz
+  targetRef:
+    group: ""
+    kind: Service
+    name: ping-pong-svc

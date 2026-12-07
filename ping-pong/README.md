@@ -1,10 +1,14 @@
 # Ping-pong
 
-- `GET /pingpong` answers `pong N`, where N counts the earlier requests (`pong 0` first).
+- `GET /` answers `pong N`, where N counts the earlier requests (`pong 0` first). Until 3.3 this was at
+  `/pingpong`; since 3.4 the app serves at its root and the cluster's HTTPRoute rewrites the public `/pingpong` to `/`.
 - `GET /pings` returns the current count as JSON, `{"pongs": N}`, without increasing it. The Log output app calls
   this endpoint over HTTP (`http://ping-pong-svc:2345/pings`, found through the cluster DNS).
-- `GET /` answers `ok` (since 3.2): a health check for the GKE Ingress, whose load balancer only sends traffic to
-  backends that answer 200 at `/`, even when they are mapped to another path.
+- `GET /healthz` answers `ok`: the load balancer's health check (see `manifests/gke/healthcheck.yaml`). In 3.2–3.3
+  `GET /` answered `ok` for the same reason (a GKE load balancer health-checks `/` by default).
+
+**Local k3d vs code:** the local manifests still run the image `ping-pong:2.7` (game at `/pingpong`), because the
+local Traefik Ingress does not rewrite paths. An image built from the current code serves the game at `/`.
 
 The count is kept in a Postgres database (table `pingpong`, one row), so it survives restarts. Each request runs one
 atomic `UPDATE ... RETURNING`, so parallel requests never get the same number. On startup the app waits until the
@@ -66,7 +70,8 @@ manifests/` (not recursive, it skips the subfolder) still deploys the k3d versio
 
 | File | Local (`manifests/`) | GKE (`manifests/gke/`) |
 |---|---|---|
-| `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | image `ping-pong:3.2` (adds `GET /`), built for amd64 and pulled from Artifact Registry |
+| `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | image `ping-pong:3.4` (game at `/`, `/healthz`), built for amd64 and pulled from Artifact Registry |
+| `healthcheck.yaml` | | GKE `HealthCheckPolicy`: the load balancer checks `/healthz`, not `/` (which would count as a ping) |
 | `postgres.yaml` | `storageClassName: local-path` (k3s) | no storage class: GKE's default class creates a Compute Engine persistent disk |
 | `service.yaml` | ClusterIP, reached through the shared Ingress | ClusterIP, reached through the shared Gateway in `../log_output/manifests/gke/` (3.3) |
 
@@ -79,8 +84,8 @@ The images are built for `linux/amd64` (GKE nodes) on an arm64 Mac and pushed to
 ```sh
 R=europe-north1-docker.pkg.dev/<project>/dwk
 gcloud auth configure-docker europe-north1-docker.pkg.dev       # once
-docker buildx build --platform linux/amd64 --load -t $R/ping-pong:3.2 .
-docker push $R/ping-pong:3.2
+docker buildx build --platform linux/amd64 --load -t $R/ping-pong:3.4 .
+docker push $R/ping-pong:3.4
 ```
 
 The nodes pull as the project's default Compute Engine service account, which in new projects has no roles, so the
@@ -100,6 +105,10 @@ kubectl apply -f manifests/gke/ -f ../log_output/manifests/gke/   # the Gateway 
 kubectl get gateway -n exercises --watch     # wait for ADDRESS, then a few minutes more
 curl http://<ADDRESS>/pingpong               # pong 0, pong 1, ...
 ```
+
+Without `healthcheck.yaml`, the count rose by about 12 a minute with nobody calling the app: the load balancer's
+health checkers ask `GET /` every 15 s, from several places. Check which path the health check uses with
+`gcloud compute health-checks list`.
 
 The 100 Mi claim gets a 1 GB disk (the smallest Compute Engine persistent disk). The disk is deleted with the claim
 (reclaim policy `Delete`), but **not** when the cluster is deleted: delete the namespace (or the PVC) first, or remove
