@@ -1,5 +1,6 @@
-"""Ping-pong: GET /pingpong answers "pong N", N = number of earlier requests.
-The count is saved to a file (on a persistent volume) after every request."""
+"""Ping-pong: GET /pingpong answers "pong N" (N = number of earlier requests) and
+GET /pings returns the current count as JSON for the Log output app."""
+import json
 import os
 import signal
 import sys
@@ -10,48 +11,34 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 PORT = int(os.environ.get("PORT", "3000"))
-COUNTER_FILE = os.environ.get("COUNTER_FILE", "/usr/src/app/shared/pingpong-count.txt")
 
 lock = threading.Lock()  # requests run in parallel threads
-
-
-def load_count() -> int:
-    try:
-        with open(COUNTER_FILE) as f:
-            return int(f.read().strip() or 0)
-    except FileNotFoundError:
-        return 0
-
-
-def save_count(n: int) -> None:
-    # write to a temp file and rename, so a reader never sees a half-written file
-    tmp = COUNTER_FILE + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(f"{n}\n")
-    os.replace(tmp, COUNTER_FILE)
-
-
-os.makedirs(os.path.dirname(COUNTER_FILE), exist_ok=True)
-counter = load_count()  # continue from the saved count after a restart
+counter = 0  # in memory: resets when the pod restarts
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         global counter
-        if self.path != "/pingpong":
+        if self.path == "/pingpong":
+            with lock:
+                body = f"pong {counter}\n".encode()
+                counter += 1
+            self.reply(body, "text/plain; charset=utf-8")
+        elif self.path == "/pings":
+            with lock:
+                body = json.dumps({"pongs": counter}).encode()
+            self.reply(body, "application/json")
+        else:
             self.send_error(404)
-            return
-        with lock:
-            body = f"pong {counter}\n".encode()
-            counter += 1
-            save_count(counter)
+
+    def reply(self, body: bytes, content_type: str) -> None:
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
 
 if __name__ == "__main__":
-    print(f"Server started in port {PORT}, count starts at {counter}", flush=True)
+    print(f"Server started in port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

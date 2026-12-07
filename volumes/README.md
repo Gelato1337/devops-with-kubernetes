@@ -1,17 +1,19 @@
 # Volumes
 
 Cluster-level storage kept apart from the apps (in a real cluster an admin would manage these).
-All are `local` PersistentVolumes on node `k3d-k3s-default-agent-0`, so every pod that uses them runs on that node.
+It is a `local` PersistentVolume on node `k3d-k3s-default-agent-0`, so the pod that uses it runs on that node.
 Not for production.
 
 | PersistentVolume | Node path | Claim | Used by |
 |---|---|---|---|
-| `persistentvolume.yaml` (`shared-pv`) | `/tmp/kube` | `persistentvolumeclaim.yaml` (`shared-claim`) | Ping-pong writes its request count, Log output reads it |
 | `todo-app-persistentvolume.yaml` (`todo-app-pv`) | `/tmp/kube-todo` | `todo-app-persistentvolumeclaim.yaml` (`todo-app-claim`) | the project's image cache |
 
+The volume that Ping-pong and Log output shared in 1.11 (`shared-pv`, `/tmp/kube`) was removed in 2.1, when the two
+apps started talking over HTTP instead (see tag 1.11 for those files).
+
 ```sh
-# the local paths must exist on the node
-docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube /tmp/kube-todo
+# the local path must exist on the node
+docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo
 kubectl apply -f volumes/
 kubectl get pv,pvc
 ```

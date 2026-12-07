@@ -12,19 +12,10 @@ spec:
       labels:
         app: ping-pong
     spec:
-      volumes:
-        - name: shared-data
-          persistentVolumeClaim:
-            claimName: shared-claim # defined in ../../volumes/
       containers:
         - name: ping-pong
-          image: ping-pong:1.11
+          image: ping-pong:2.1
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "3000"
-            - name: COUNTER_FILE
-              value: /usr/src/app/shared/pingpong-count.txt
-          volumeMounts:
-            - name: shared-data
-              mountPath: /usr/src/app/shared

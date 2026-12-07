@@ -1,8 +1,10 @@
 """Log output reader: at GET / serve the latest line of the shared log file
-and the Ping-pong request count read from the persistent volume."""
+and the Ping-pong request count, asked from the Ping-pong app over HTTP."""
+import json
 import os
 import signal
 import sys
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Python running as PID 1 in a container ignores SIGTERM unless a handler is set.
@@ -10,7 +12,8 @@ signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 PORT = int(os.environ.get("PORT", "3000"))
 LOG_FILE = os.environ.get("LOG_FILE", "/usr/src/app/files/log.txt")
-COUNTER_FILE = os.environ.get("COUNTER_FILE", "/usr/src/app/shared/pingpong-count.txt")
+# Kubernetes DNS: the Service name resolves to the Ping-pong Service's cluster IP.
+PINGPONG_URL = os.environ.get("PINGPONG_URL", "http://ping-pong-svc:2345/pings")
 
 
 def latest_line() -> str:
@@ -22,12 +25,13 @@ def latest_line() -> str:
     return lines[-1] if lines else "no log lines yet"
 
 
-def pingpong_count() -> int:
+def pingpong_count() -> str:
     try:
-        with open(COUNTER_FILE) as f:
-            return int(f.read().strip() or 0)
-    except FileNotFoundError:
-        return 0  # Ping-pong has not been called yet
+        with urllib.request.urlopen(PINGPONG_URL, timeout=3) as resp:
+            return str(json.load(resp)["pongs"])
+    except (OSError, ValueError, KeyError) as err:
+        print(f"Could not get the count from {PINGPONG_URL}: {err}", flush=True)
+        return "unknown (Ping-pong not reachable)"
 
 
 class Handler(BaseHTTPRequestHandler):

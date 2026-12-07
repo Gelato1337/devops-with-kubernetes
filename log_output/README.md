@@ -4,8 +4,8 @@ Two containers in one pod, sharing an `emptyDir` volume mounted at `/usr/src/app
 
 - `writer/` generates a random string (UUID) on startup and appends `<timestamp>: <random string>` to
   `files/log.txt` every 5 seconds (and prints the same line to stdout).
-- `reader/` serves at `GET /` the latest line of that file and the Ping-pong request count, read from the
-  PersistentVolume shared with the Ping-pong app (claim `shared-claim`, see `../volumes/`), e.g.
+- `reader/` serves at `GET /` the latest line of that file and the Ping-pong request count, which it asks from the
+  Ping-pong app over HTTP (`PINGPONG_URL`, default `http://ping-pong-svc:2345/pings`), e.g.
 
   ```
   2026-12-07T20:26:25.357Z: 9ca03d5e-e63f-44ec-a40d-4a2c49fd5eb8.
@@ -18,7 +18,7 @@ Two containers in one pod, sharing an `emptyDir` volume mounted at `/usr/src/app
 
 ```sh
 docker build -t log-output-writer:1.10 writer/
-docker build -t log-output-reader:1.11 reader/
+docker build -t log-output-reader:2.1 reader/
 ```
 
 ## Deploy to the k3d cluster
@@ -31,9 +31,7 @@ The cluster is created with `k3d cluster create --port 8082:30080@agent:0 -p 808
 (host port 8081 goes to the Traefik ingress controller).
 
 ```sh
-docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube   # local path for the PersistentVolume
-kubectl apply -f ../volumes/                              # PersistentVolume + claim
-k3d image import log-output-writer:1.10 log-output-reader:1.11 -c k3s-default
+k3d image import log-output-writer:1.10 log-output-reader:2.1 -c k3s-default
 kubectl apply -f manifests/
 kubectl apply -f ../ping-pong/manifests/
 kubectl logs -f deployment/log-output-dep -c writer   # pick the container with -c
