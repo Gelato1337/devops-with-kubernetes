@@ -1,0 +1,9 @@
+# Daily backup of the project's database to Cloud Storage (GKE only, namespace project only).
+#   kubectl apply -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: project
+resources:
+  - manifests/serviceaccount.yaml
+  - manifests/configmap.yaml
+  - manifests/cronjob.yaml

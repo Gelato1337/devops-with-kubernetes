@@ -1,0 +1,68 @@
+# Once a day: pg_dump of the todo database, gzipped, uploaded to Cloud Storage as todo-<UTC time>.sql.gz.
+# Two steps in one pod, sharing an emptyDir: the init container (Postgres image, same version as the server)
+# writes the dump, then the gcloud container uploads it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: todo-backup-cronjob
+spec:
+  schedule: "0 3 * * *" # every day at 03:00 UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          serviceAccountName: todo-backup # serviceaccount.yaml
+          restartPolicy: Never
+          volumes:
+            - name: backup
+              emptyDir: {}
+          initContainers:
+            - name: pg-dump
+              image: postgres:18.7-alpine
+              command: ["sh", "-c", "set -e; pg_dump | gzip > /backup/todo.sql.gz; ls -l /backup"]
+              env: # standard libpq variables: the same connection settings the todo backend uses
+                - name: PGHOST
+                  valueFrom:
+                    configMapKeyRef: { name: todo-backend-config, key: PGHOST }
+                - name: PGPORT
+                  valueFrom:
+                    configMapKeyRef: { name: todo-backend-config, key: PGPORT }
+                - name: PGUSER
+                  valueFrom:
+                    configMapKeyRef: { name: todo-backend-config, key: PGUSER }
+                - name: PGDATABASE
+                  valueFrom:
+                    configMapKeyRef: { name: todo-backend-config, key: PGDATABASE }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: todo-postgres, key: POSTGRES_PASSWORD }
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-alpine
+              # The pod's identity may only create objects (roles/storage.objectCreator on the bucket). `gcloud storage
+              # cp` would also read the object (storage.objects.get), so the file goes up with one call to the Cloud
+              # Storage JSON API, which needs only storage.objects.create. gcloud just supplies the access token.
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  NAME=todo-$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz
+                  curl --fail-with-body -sS -X POST --data-binary @/backup/todo.sql.gz \
+                    -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/gzip" \
+                    "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&name=$NAME"
+                  echo
+                  echo "Uploaded gs://$BUCKET/$NAME"
+              envFrom:
+                - configMapRef:
+                    name: todo-backup-config
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
