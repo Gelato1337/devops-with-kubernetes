@@ -8,6 +8,11 @@ Applications) is in a separate repository,
 repository has the code and the workflow `.github/workflows/project-gitops.yaml` that builds the images and commits
 their tags there. Log output (4.7) is still deployed with ArgoCD from `log_output/` here.
 
+Releasing the project (4.9, 4.10): a push to `main` that changes the code deploys **staging**
+(http://staging.todo.localhost:8081); pushing a tag `v*` (e.g. `git tag v1.1.1 && git push origin v1.1.1`) deploys
+**production** (http://todo.localhost:8081). The exercise tags (`4.10`, ...) release nothing. The images are in
+GitHub Container Registry (`ghcr.io/gelato1337/<image>`).
+
 Secrets (database passwords) are committed only as SOPS + age encrypted files (`*/secrets/*.enc.yaml`); the age private
 key is not in this repository. Apply them with `sops --decrypt <file> | kubectl apply -f -`.
 
