@@ -69,3 +69,19 @@ kubectl get namespaces                           # feature-x is Terminating, the
 ```
 
 The todo app's Deployment uses `strategy: Recreate`, because its image cache is a ReadWriteOnce disk.
+
+## Resource requests and limits
+
+Measured with `kubectl top pods -n project --containers`, idle and under a load of 10 parallel clients
+(`seq 3000 | xargs -P 10 -I{} curl -s -o /dev/null http://<EXTERNAL-IP>/`):
+
+| Container | Idle | Under load | Requests | Limits |
+|---|---|---|---|---|
+| todo-app | 3m CPU, 36-39 Mi | ~220m CPU, 39 Mi | 10m, 64 Mi | 250m, 128 Mi |
+| todo-backend | 3m CPU, 40-43 Mi | ~590m CPU, 43 Mi | 10m, 64 Mi | 500m, 128 Mi |
+| postgres | 1m CPU, 41-54 Mi | ~690m CPU, 45-54 Mi | 20m, 64 Mi | 500m, 256 Mi |
+| wiki-todo (CronJob) | runs a few seconds | | 10m, 32 Mi | 100m, 64 Mi |
+
+Requests are what the scheduler reserves on a node (close to the idle use, so the small e2-small nodes are not filled
+with unused reservations); limits are the most a container may use: above the CPU limit it is throttled, above the
+memory limit it is killed (`OOMKilled`). Memory hardly moves with load, so its limits are about 2-3 times the use.

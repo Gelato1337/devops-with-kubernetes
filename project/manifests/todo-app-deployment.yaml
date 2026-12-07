@@ -24,6 +24,13 @@ spec:
       containers:
         - name: todo-app
           image: todo-app # placeholder: kustomization.yaml sets the real image
+          resources: # measured (kubectl top): ~3m CPU / 36-39 Mi idle, ~220m CPU under load
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
           envFrom: # every key of the ConfigMap becomes an env variable
             - configMapRef:
                 name: todo-app-config

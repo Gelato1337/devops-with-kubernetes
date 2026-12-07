@@ -40,7 +40,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 3.8 | The project, step 17 | [3.8](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.8/.github/workflows) |
 | 3.9 | DBaaS vs DIY | [3.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.9/todo_backend) |
 | 3.10 | The project, step 18 | [3.10](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.10/todo_backup) |
-| 3.11 | The project, step 19 | |
+| 3.11 | The project, step 19 | [3.11](https://github.com/Gelato1337/devops-with-kubernetes/tree/3.11/project) |
 | 3.12 | The project, step 20 | |
 | 4.1 | Readines probe | |
 | 4.2 | The project, step 21 | |

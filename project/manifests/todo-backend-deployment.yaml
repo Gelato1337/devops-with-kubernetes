@@ -15,6 +15,13 @@ spec:
       containers:
         - name: todo-backend
           image: todo-backend # placeholder: kustomization.yaml sets the real image
+          resources: # measured: ~3m CPU / 40-43 Mi idle, ~590m CPU under load
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
           envFrom:
             - configMapRef:
                 name: todo-backend-config

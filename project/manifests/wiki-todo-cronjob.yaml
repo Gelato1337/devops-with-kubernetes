@@ -16,6 +16,13 @@ spec:
           containers:
             - name: wiki-todo
               image: wiki-todo # placeholder: kustomization.yaml sets the real image
+              resources: # a short standard-library Python script
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
               envFrom:
                 - configMapRef:
                     name: wiki-todo-config

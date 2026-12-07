@@ -23,6 +23,13 @@ spec:
           initContainers:
             - name: pg-dump
               image: postgres:18.7-alpine
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 200m
+                  memory: 64Mi
               command: ["sh", "-c", "set -e; pg_dump | gzip > /backup/todo.sql.gz; ls -l /backup"]
               env: # standard libpq variables: the same connection settings the todo backend uses
                 - name: PGHOST
@@ -46,6 +53,13 @@ spec:
           containers:
             - name: upload
               image: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-alpine
+              resources: # gcloud is a Python program; it only prints a token here
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
               # The pod's identity may only create objects (roles/storage.objectCreator on the bucket). `gcloud storage
               # cp` would also read the object (storage.objects.get), so the file goes up with one call to the Cloud
               # Storage JSON API, which needs only storage.objects.create. gcloud just supplies the access token.

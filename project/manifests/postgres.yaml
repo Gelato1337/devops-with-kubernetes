@@ -32,6 +32,13 @@ spec:
       containers:
         - name: postgres
           image: postgres:18.7-alpine
+          resources: # measured: ~1m CPU / 41-54 Mi; room for the page cache and pg_dump
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
           ports:
             - name: postgres
               containerPort: 5432
