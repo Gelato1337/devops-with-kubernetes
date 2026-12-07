@@ -1,4 +1,5 @@
-"""Log output reader: serve the latest line of the shared log file at GET /."""
+"""Log output reader: at GET / serve the latest line of the shared log file
+and the Ping-pong request count read from the persistent volume."""
 import os
 import signal
 import sys
@@ -9,6 +10,7 @@ signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 PORT = int(os.environ.get("PORT", "3000"))
 LOG_FILE = os.environ.get("LOG_FILE", "/usr/src/app/files/log.txt")
+COUNTER_FILE = os.environ.get("COUNTER_FILE", "/usr/src/app/shared/pingpong-count.txt")
 
 
 def latest_line() -> str:
@@ -20,12 +22,20 @@ def latest_line() -> str:
     return lines[-1] if lines else "no log lines yet"
 
 
+def pingpong_count() -> int:
+    try:
+        with open(COUNTER_FILE) as f:
+            return int(f.read().strip() or 0)
+    except FileNotFoundError:
+        return 0  # Ping-pong has not been called yet
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/":
             self.send_error(404)
             return
-        body = (latest_line() + "\n").encode()
+        body = f"{latest_line()}.\nPing / Pongs: {pingpong_count()}\n".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

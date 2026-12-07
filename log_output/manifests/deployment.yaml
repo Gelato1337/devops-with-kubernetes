@@ -15,6 +15,9 @@ spec:
       volumes:
         - name: shared-logs # lives as long as the pod; shared by both containers
           emptyDir: {}
+        - name: shared-data # persistent volume shared with the Ping-pong pod (see ../../volumes/)
+          persistentVolumeClaim:
+            claimName: shared-claim
       containers:
         - name: writer
           image: log-output-writer:1.10
@@ -26,14 +29,19 @@ spec:
             - name: shared-logs
               mountPath: /usr/src/app/files
         - name: reader
-          image: log-output-reader:1.10
+          image: log-output-reader:1.11
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "3000"
             - name: LOG_FILE
               value: /usr/src/app/files/log.txt
+            - name: COUNTER_FILE
+              value: /usr/src/app/shared/pingpong-count.txt
           volumeMounts:
             - name: shared-logs
               mountPath: /usr/src/app/files
+              readOnly: true
+            - name: shared-data
+              mountPath: /usr/src/app/shared
               readOnly: true

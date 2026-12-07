@@ -1,0 +1,12 @@
+# Claim used by both the Ping-pong and the Log output pods.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared-claim
+spec:
+  storageClassName: shared-pv
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
