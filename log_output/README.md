@@ -33,7 +33,7 @@ docker build -t log-output-writer:1.10 writer/
 docker build -t log-output-reader:4.1 reader/
 ```
 
-## Deploy to the k3d cluster
+## Deploy to the k3d cluster by hand (before 4.7)
 
 There is no registry in this setup, so the images are imported straight into the k3d nodes.
 On a real setup the images would be pushed to Docker Hub (`docker push <user>/log-output-writer:1.10`, ...) and the
@@ -61,6 +61,49 @@ Manifests: `configmap.yaml` (`log-output-config`: the file `information.txt` and
 The Ingress is shared with the Ping-pong app (`../ping-pong`): `/pingpong` goes to `ping-pong-svc`, everything else
 to `log-output-svc`. Since 4.1 the same file has a Traefik `Middleware` that strips the `/pingpong` prefix, because
 Ping-pong serves at its root since 3.4.
+
+## GitOps with ArgoCD (4.7)
+
+Since 4.7 Log output is deployed by **ArgoCD** running in the k3d cluster, which pulls its state from this
+repository. Nobody (and no CI) runs `kubectl apply` for it any more:
+
+1. A push to `main` that changes `writer/` or `reader/` starts the workflow `../.github/workflows/log-output.yaml`:
+   it builds both images for amd64 + arm64, pushes them to GitHub Container Registry
+   (`ghcr.io/gelato1337/log-output-writer:<commit sha>`, `...-reader:<commit sha>`; public, like the repository),
+   runs `kustomize edit set image` and commits the new tags to `kustomization.yaml` ("Release log output <sha>").
+2. ArgoCD polls the repository (every 3 minutes), sees that `log_output/` on `main` changed, and syncs: it runs
+   `kustomize build log_output` and applies the result to the namespace `exercises`.
+3. A change to the manifests only (e.g. the ConfigMap) needs no new image: ArgoCD applies it directly.
+
+| File | What |
+|---|---|
+| `kustomization.yaml` | the four manifests + the namespace + the images (tags written by the workflow) |
+| `argocd-application.yaml` | the ArgoCD `Application` `log-output`: repo, path `log_output`, branch `main`, automated sync with prune and self-heal |
+| `../.github/workflows/log-output.yaml` | build, push, commit the tags (permissions: `contents: write`, `packages: write`, only the built-in `GITHUB_TOKEN`) |
+
+The workflow never touches the cluster (a pull deployment): the cluster can be a laptop that GitHub cannot reach.
+The `GITHUB_TOKEN` push of the tag commit does not start another workflow run, so there is no loop.
+
+Install ArgoCD and the Application once:
+
+```sh
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+kubectl apply -n argocd -f argocd-application.yaml
+kubectl get application -n argocd                     # log-output  Synced  Healthy
+```
+
+ArgoCD's web UI (the material uses a LoadBalancer Service; on k3d that would fight Traefik for ports 80/443, so use a
+port-forward):
+
+```sh
+kubectl get secret -n argocd argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+kubectl port-forward svc/argocd-server -n argocd 8080:443   # https://localhost:8080, user admin; Ctrl+C after
+```
+
+Without waiting for the 3-minute poll:
+`kubectl annotate application log-output -n argocd argocd.argoproj.io/refresh=normal --overwrite`.
 
 ## Deploy to GKE (chapter 4)
 
