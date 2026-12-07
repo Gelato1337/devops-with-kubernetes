@@ -13,4 +13,4 @@ data:
   PGDATABASE: todo # ... and this database from the same two values
   # NATS (4.6): every created/updated todo is published here; the broadcaster subscribes to the same subject
   NATS_URL: nats://my-nats.nats.svc.cluster.local:4222 # the NATS Helm release "my-nats" in the namespace nats
-  NATS_SUBJECT: todos.project # one subject per environment, so environments never get each other's events
+  NATS_SUBJECT: todos.base # replaced by each overlay: one subject per environment, so they never get each other's events

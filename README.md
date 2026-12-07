@@ -50,7 +50,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 4.6 | The project, step 23 | [4.6](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.6/broadcaster) |
 | 4.7 | Baby steps to GitOps | [4.7](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.7/log_output) |
 | 4.8 | The project, step 24 | [4.8](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.8/project-gitops) |
-| 4.9 | The project, step 25 | |
+| 4.9 | The project, step 25 | [4.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.9/project-gitops) |
 | 4.10 | The project, the grande finale | |
 | 5.1 | DIY CRD & Controller | |
 | 5.2 | Getting started with Istio service mesh | |
