@@ -1,0 +1,25 @@
+# GKE's Ingress controller turns this into a Google Cloud HTTP(S) (L7) load balancer with one URL map.
+# Every backend must answer 200 at / (the default health check), Ping-pong included.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  namespace: exercises
+  name: log-output-ingress
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /pingpong
+            pathType: Prefix
+            backend:
+              service:
+                name: ping-pong-svc
+                port:
+                  number: 2345
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: log-output-svc
+                port:
+                  number: 2345

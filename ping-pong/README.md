@@ -3,6 +3,8 @@
 - `GET /pingpong` answers `pong N`, where N counts the earlier requests (`pong 0` first).
 - `GET /pings` returns the current count as JSON, `{"pongs": N}`, without increasing it. The Log output app calls
   this endpoint over HTTP (`http://ping-pong-svc:2345/pings`, found through the cluster DNS).
+- `GET /` answers `ok` (since 3.2): a health check for the GKE Ingress, whose load balancer only sends traffic to
+  backends that answer 200 at `/`, even when they are mapped to another path.
 
 The count is kept in a Postgres database (table `pingpong`, one row), so it survives restarts. Each request runs one
 atomic `UPDATE ... RETURNING`, so parallel requests never get the same number. On startup the app waits until the
@@ -64,9 +66,12 @@ manifests/` (not recursive, it skips the subfolder) still deploys the k3d versio
 
 | File | Local (`manifests/`) | GKE (`manifests/gke/`) |
 |---|---|---|
-| `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | the same code built for amd64 and pulled from Artifact Registry |
+| `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | image `ping-pong:3.2` (adds `GET /`), built for amd64 and pulled from Artifact Registry |
 | `postgres.yaml` | `storageClassName: local-path` (k3s) | no storage class: GKE's default class creates a Compute Engine persistent disk |
-| `service.yaml` | ClusterIP, reached through the shared Ingress | `type: LoadBalancer`, port 80: Google creates an L4 load balancer with an external IP |
+| `service.yaml` | ClusterIP, reached through the shared Ingress | NodePort, reached through the shared GKE Ingress in `../log_output/manifests/gke/` (3.2) |
+
+In 3.1 the GKE `service.yaml` was `type: LoadBalancer` (port 80), which gives the Service its own L4 load balancer
+and external IP (`curl http://<EXTERNAL-IP>/pingpong`); see the tag `3.1`.
 
 The images are built for `linux/amd64` (GKE nodes) on an arm64 Mac and pushed to the Artifact Registry repository
 `europe-north1-docker.pkg.dev/<project>/dwk`:
@@ -74,8 +79,8 @@ The images are built for `linux/amd64` (GKE nodes) on an arm64 Mac and pushed to
 ```sh
 R=europe-north1-docker.pkg.dev/<project>/dwk
 gcloud auth configure-docker europe-north1-docker.pkg.dev       # once
-docker buildx build --platform linux/amd64 --load -t $R/ping-pong:2.7 .
-docker push $R/ping-pong:2.7
+docker buildx build --platform linux/amd64 --load -t $R/ping-pong:3.2 .
+docker push $R/ping-pong:3.2
 ```
 
 The nodes pull as the project's default Compute Engine service account, which in new projects has no roles, so the
@@ -91,9 +96,9 @@ Deploy (the current kubectl context must be the GKE cluster: `kubectl config cur
 ```sh
 kubectl create namespace exercises
 sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
-kubectl apply -f manifests/gke/
-kubectl get svc -n exercises --watch     # wait for EXTERNAL-IP
-curl http://<EXTERNAL-IP>/pingpong      # pong 0, pong 1, ...
+kubectl apply -f manifests/gke/ -f ../log_output/manifests/gke/
+kubectl get ingress -n exercises --watch     # wait for ADDRESS, then a few minutes more
+curl http://<ADDRESS>/pingpong               # pong 0, pong 1, ...
 ```
 
 The 100 Mi claim gets a 1 GB disk (the smallest Compute Engine persistent disk). The disk is deleted with the claim

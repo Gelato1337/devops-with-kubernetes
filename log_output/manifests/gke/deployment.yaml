@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: exercises
+  name: log-output-dep
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-output
+  template:
+    metadata:
+      labels:
+        app: log-output
+    spec:
+      volumes:
+        - name: shared-logs # lives as long as the pod; shared by both containers
+          emptyDir: {}
+        - name: config # the file information.txt from the ConfigMap
+          configMap:
+            name: log-output-config
+            items:
+              - key: information.txt
+                path: information.txt
+      containers:
+        - name: writer
+          image: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/log-output-writer:1.10 # amd64 build in Artifact Registry
+          env:
+            - name: LOG_FILE
+              value: /usr/src/app/files/log.txt
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /usr/src/app/files
+        - name: reader
+          image: europe-north1-docker.pkg.dev/project-21820242-8bc2-415e-928/dwk/log-output-reader:2.5 # amd64 build in Artifact Registry
+          env:
+            - name: PORT
+              value: "3000"
+            - name: LOG_FILE
+              value: /usr/src/app/files/log.txt
+            - name: PINGPONG_URL # the Ping-pong Service, found through cluster DNS
+              value: http://ping-pong-svc:2345/pings
+            - name: INFO_FILE
+              value: /usr/src/app/config/information.txt
+            - name: MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: log-output-config
+                  key: MESSAGE
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /usr/src/app/files
+              readOnly: true
+            - name: config
+              mountPath: /usr/src/app/config
+              readOnly: true

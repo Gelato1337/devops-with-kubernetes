@@ -1,14 +1,15 @@
-# A LoadBalancer Service: GKE creates a Google Cloud network (L4) load balancer with an external IP.
+# NodePort: the GKE Ingress load balancer needs a NodePort (or NEG) backend. GKE does not open node ports to the
+# internet, so the service is reachable from outside only through the Ingress.
 apiVersion: v1
 kind: Service
 metadata:
   namespace: exercises
   name: ping-pong-svc
 spec:
-  type: LoadBalancer
+  type: NodePort
   selector:
     app: ping-pong
   ports:
-    - port: 80
+    - port: 2345
       protocol: TCP
       targetPort: 3000

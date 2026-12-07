@@ -51,3 +51,30 @@ Manifests: `configmap.yaml` (`log-output-config`: the file `information.txt` and
 `service.yaml` (ClusterIP, port 2345 -> 3000 of the reader), `ingress.yaml`.
 The Ingress is shared with the Ping-pong app (`../ping-pong`): `/pingpong` goes to `ping-pong-svc`, everything else
 to `log-output-svc`.
+
+## Deploy to GKE (chapter 4)
+
+The GKE versions of the manifests are in `manifests/gke/`, separate from the local ones, so `kubectl apply -f
+manifests/` (not recursive, it skips the subfolder) still deploys the k3d version unchanged. Differences:
+
+| File | Local (`manifests/`) | GKE (`manifests/gke/`) |
+|---|---|---|
+| `deployment.yaml` | images imported with `k3d image import` | the same images built for amd64 and pulled from Artifact Registry |
+| `service.yaml` | ClusterIP | NodePort: a GKE Ingress needs NodePort (or NEG) backends; GKE does not open node ports to the internet |
+| `ingress.yaml` | Traefik (k3s) | the same rules; GKE's controller builds a Google Cloud L7 HTTP load balancer from them |
+| `configmap.yaml` | | identical |
+
+```sh
+R=europe-north1-docker.pkg.dev/<project>/dwk
+docker buildx build --platform linux/amd64 --load -t $R/log-output-writer:1.10 writer/
+docker buildx build --platform linux/amd64 --load -t $R/log-output-reader:2.5 reader/
+docker push $R/log-output-writer:1.10; docker push $R/log-output-reader:2.5
+kubectl create namespace exercises      # once (Ping-pong's README has the Secret and Artifact Registry steps)
+kubectl apply -f manifests/gke/ -f ../ping-pong/manifests/gke/
+kubectl get ingress -n exercises --watch     # ADDRESS appears after ~1 min; 404/502 for a few minutes more
+curl http://<ADDRESS>/            # Log output
+curl http://<ADDRESS>/pingpong    # Ping-pong
+```
+
+The load balancer's health check asks `GET /` from every backend and only sends traffic to those answering 200.
+Log output does at `/`; Ping-pong got a `GET /` answer in 3.2 for this (it serves the game at `/pingpong`).

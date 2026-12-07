@@ -1,0 +1,15 @@
+# NodePort: the GKE Ingress load balancer needs a NodePort (or NEG) backend. GKE does not open node ports to the
+# internet, so the service is reachable from outside only through the Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: exercises
+  name: log-output-svc
+spec:
+  type: NodePort
+  selector:
+    app: log-output
+  ports:
+    - port: 2345
+      protocol: TCP
+      targetPort: 3000

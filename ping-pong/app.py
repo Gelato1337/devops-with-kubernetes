@@ -1,5 +1,5 @@
-"""Ping-pong: GET /pingpong answers "pong N" (N = number of earlier requests) and
-GET /pings returns the current count as JSON for the Log output app.
+"""Ping-pong: GET /pingpong answers "pong N" (N = number of earlier requests),
+GET /pings returns the current count as JSON for the Log output app, and GET / answers "ok" (health check).
 The count is kept in Postgres, so it survives restarts."""
 import json
 import os
@@ -49,7 +49,10 @@ def current_count() -> int:
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
-            if self.path == "/pingpong":
+            if self.path == "/":
+                # Health check: a GKE Ingress load balancer only sends traffic to backends that answer 200 at /.
+                self.reply(b"ok\n", "text/plain; charset=utf-8")
+            elif self.path == "/pingpong":
                 self.reply(f"pong {next_pong()}\n".encode(), "text/plain; charset=utf-8")
             elif self.path == "/pings":
                 self.reply(json.dumps({"pongs": current_count()}).encode(), "application/json")
