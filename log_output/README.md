@@ -60,9 +60,21 @@ manifests/` (not recursive, it skips the subfolder) still deploys the k3d versio
 | File | Local (`manifests/`) | GKE (`manifests/gke/`) |
 |---|---|---|
 | `deployment.yaml` | images imported with `k3d image import` | the same images built for amd64 and pulled from Artifact Registry |
-| `service.yaml` | ClusterIP | NodePort: a GKE Ingress needs NodePort (or NEG) backends; GKE does not open node ports to the internet |
-| `ingress.yaml` | Traefik (k3s) | the same rules; GKE's controller builds a Google Cloud L7 HTTP load balancer from them |
+| `service.yaml` | ClusterIP | ClusterIP (was NodePort with the Ingress in 3.2) |
+| `ingress.yaml` | Traefik (k3s) | replaced by `gateway.yaml` + `route.yaml` (3.3) |
+| `gateway.yaml` | | Gateway `exercises-gateway`, class `gke-l7-global-external-managed`, HTTP port 80 |
+| `route.yaml` | | HTTPRoute: `/pingpong` to `ping-pong-svc`, `/` to `log-output-svc` |
 | `configmap.yaml` | | identical |
+
+History: in 3.2 the GKE folder had `ingress.yaml` (same rules as the local one; GKE's Ingress controller builds a
+Google Cloud L7 HTTP load balancer from it) and NodePort Services; see the tag `3.2`.
+
+The Gateway API must be enabled on the cluster once (it is not on by default):
+
+```sh
+gcloud container clusters update dwk-cluster --location=europe-north1-b --gateway-api=standard
+kubectl get gatewayclass
+```
 
 ```sh
 R=europe-north1-docker.pkg.dev/<project>/dwk
@@ -71,7 +83,7 @@ docker buildx build --platform linux/amd64 --load -t $R/log-output-reader:2.5 re
 docker push $R/log-output-writer:1.10; docker push $R/log-output-reader:2.5
 kubectl create namespace exercises      # once (Ping-pong's README has the Secret and Artifact Registry steps)
 kubectl apply -f manifests/gke/ -f ../ping-pong/manifests/gke/
-kubectl get ingress -n exercises --watch     # ADDRESS appears after ~1 min; 404/502 for a few minutes more
+kubectl get gateway -n exercises --watch     # ADDRESS, then PROGRAMMED True; 404/502 for a few minutes more
 curl http://<ADDRESS>/            # Log output
 curl http://<ADDRESS>/pingpong    # Ping-pong
 ```

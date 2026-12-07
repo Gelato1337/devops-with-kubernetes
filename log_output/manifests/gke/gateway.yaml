@@ -1,0 +1,16 @@
+# Gateway API (3.3): the Gateway says where the load balancer listens; GKE's Gateway controller creates a global
+# external Application (L7) load balancer for it. Routing rules are in HTTPRoutes (route.yaml).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  namespace: exercises
+  name: exercises-gateway
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute

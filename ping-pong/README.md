@@ -68,10 +68,10 @@ manifests/` (not recursive, it skips the subfolder) still deploys the k3d versio
 |---|---|---|
 | `deployment.yaml` | image `ping-pong:2.7`, imported with `k3d image import` | image `ping-pong:3.2` (adds `GET /`), built for amd64 and pulled from Artifact Registry |
 | `postgres.yaml` | `storageClassName: local-path` (k3s) | no storage class: GKE's default class creates a Compute Engine persistent disk |
-| `service.yaml` | ClusterIP, reached through the shared Ingress | NodePort, reached through the shared GKE Ingress in `../log_output/manifests/gke/` (3.2) |
+| `service.yaml` | ClusterIP, reached through the shared Ingress | ClusterIP, reached through the shared Gateway in `../log_output/manifests/gke/` (3.3) |
 
 In 3.1 the GKE `service.yaml` was `type: LoadBalancer` (port 80), which gives the Service its own L4 load balancer
-and external IP (`curl http://<EXTERNAL-IP>/pingpong`); see the tag `3.1`.
+and external IP (`curl http://<EXTERNAL-IP>/pingpong`); see the tag `3.1`. In 3.2 it was NodePort, behind a GKE Ingress (tag `3.2`).
 
 The images are built for `linux/amd64` (GKE nodes) on an arm64 Mac and pushed to the Artifact Registry repository
 `europe-north1-docker.pkg.dev/<project>/dwk`:
@@ -96,8 +96,8 @@ Deploy (the current kubectl context must be the GKE cluster: `kubectl config cur
 ```sh
 kubectl create namespace exercises
 sops --decrypt secrets/postgres-secret.enc.yaml | kubectl apply -f -
-kubectl apply -f manifests/gke/ -f ../log_output/manifests/gke/
-kubectl get ingress -n exercises --watch     # wait for ADDRESS, then a few minutes more
+kubectl apply -f manifests/gke/ -f ../log_output/manifests/gke/   # the Gateway API must be enabled, see Log output
+kubectl get gateway -n exercises --watch     # wait for ADDRESS, then a few minutes more
 curl http://<ADDRESS>/pingpong               # pong 0, pong 1, ...
 ```
 

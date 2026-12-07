@@ -1,0 +1,25 @@
+# Routing rules for the Gateway: /pingpong to Ping-pong, everything else to Log output.
+# The most specific (longest) matching prefix wins, so the order of the rules does not matter.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  namespace: exercises
+  name: log-output-route
+spec:
+  parentRefs:
+    - name: exercises-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /pingpong
+      backendRefs:
+        - name: ping-pong-svc
+          port: 2345
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: log-output-svc
+          port: 2345

@@ -1,12 +1,12 @@
-# NodePort: the GKE Ingress load balancer needs a NodePort (or NEG) backend. GKE does not open node ports to the
-# internet, so the service is reachable from outside only through the Ingress.
+# ClusterIP is enough behind a Gateway: GKE's load balancer sends traffic straight to the pods (network endpoint
+# groups), not through node ports.
 apiVersion: v1
 kind: Service
 metadata:
   namespace: exercises
   name: ping-pong-svc
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: ping-pong
   ports:
