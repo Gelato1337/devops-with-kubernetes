@@ -16,13 +16,17 @@ On a real setup the image would be pushed to Docker Hub; here it is imported int
 
 ```sh
 k3d image import todo-app:1.5 -c k3s-default
-kubectl apply -f manifests/deployment.yaml
+kubectl apply -f manifests/
 kubectl logs deployment/todo-app-dep
 ```
 
 The port is set with the `PORT` env var in `manifests/deployment.yaml`.
 
-Check it from your machine with a port-forward (stop it with Ctrl+C afterwards):
+The app is exposed with a NodePort service (`manifests/service.yaml`, nodePort 30080). The cluster must be created
+with the port mapping `k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`;
+then the app is at http://localhost:8082.
+
+For debugging, a port-forward also works (stop it with Ctrl+C afterwards):
 
 ```sh
 kubectl port-forward deployment/todo-app-dep 3003:3000
