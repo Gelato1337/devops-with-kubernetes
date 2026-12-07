@@ -22,9 +22,10 @@ kubectl logs deployment/todo-app-dep
 
 The port is set with the `PORT` env var in `manifests/deployment.yaml`.
 
-The app is exposed with a NodePort service (`manifests/service.yaml`, nodePort 30080). The cluster must be created
-with the port mapping `k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`;
-then the app is at http://localhost:8082.
+The app is exposed through an Ingress (`manifests/ingress.yaml`, path `/`) that routes to a ClusterIP service
+(`manifests/service.yaml`, port 2345 -> 3000). The cluster must be created with
+`k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`; host port 8081 reaches the
+Traefik ingress controller, so the app is at http://localhost:8081.
 
 For debugging, a port-forward also works (stop it with Ctrl+C afterwards):
 

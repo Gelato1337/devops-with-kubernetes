@@ -11,7 +11,7 @@ Each exercise has a GitHub release tagged with its number; the link points to th
 | 1.5 | The project, step 3 | [1.5](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.5/todo_app) |
 | 1.6 | The project, step 4 | [1.6](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.6/todo_app) |
 | 1.7 | External access with Ingress | [1.7](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.7/log_output) |
-| 1.8 | The project, step 5 | |
+| 1.8 | The project, step 5 | [1.8](https://github.com/Gelato1337/devops-with-kubernetes/tree/1.8/todo_app) |
 | 1.9 | More services | |
 | 1.10 | Even more services | |
 | 1.11 | Persisting data | |

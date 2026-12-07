@@ -3,12 +3,10 @@ kind: Service
 metadata:
   name: todo-app-svc
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: todo-app # routes to pods with this label (set in deployment.yaml)
   ports:
-    - name: http
-      nodePort: 30080 # opened on every node; k3d maps localhost:8082 -> agent-0:30080
+    - port: 2345 # port of the service inside the cluster
       protocol: TCP
-      port: 1234 # port of the service inside the cluster
       targetPort: 3000 # port the container listens on (PORT env)
