@@ -47,3 +47,18 @@ PersistentVolume `todo-app-pv`, and a PVC's spec cannot be changed, so the old c
 kubectl delete -n project deploy/todo-app-dep pvc/todo-app-claim
 kubectl delete pv todo-app-pv          # ../volumes/ is gone since 4.8
 ```
+
+## Test (2026-12-08)
+
+1. The setup commit started the workflow: four images built in parallel (~1.5 min), then the bot commit
+   `Release the project 57e9a85`. After applying the Application: `Synced`, `Healthy`; the todos were still there
+   (ArgoCD adopted the Postgres StatefulSet and its volume), a new todo reached the broadcaster.
+2. A code change (the page footer now says "deployed with GitOps (ArgoCD)") pushed to `main` → workflow → bot commit
+   `Release the project 7ebb822` → ArgoCD synced revision `80ae64b`, the todo app pod runs
+   `ghcr.io/gelato1337/todo-app:7ebb822...` and the page shows the new footer. No `kubectl` was used for the update.
+
+```sh
+gh run list --workflow "Release the project (GitOps)"
+kubectl get application -n argocd project -o jsonpath='{.status.sync.status} {.status.health.status} {.status.sync.revision}{"\n"}'
+kubectl get pods -n project -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+```
