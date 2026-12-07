@@ -18,7 +18,7 @@ spec:
             claimName: todo-app-claim # defined in ../../volumes/
       containers:
         - name: todo-app
-          image: todo-app:1.13
+          image: todo-app:2.2
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -27,6 +27,8 @@ spec:
               value: /usr/src/app/files
             - name: IMAGE_TTL_SECONDS
               value: "600"
+            - name: TODO_BACKEND_URL # the todo-backend Service, found through cluster DNS
+              value: http://todo-backend-svc:2345
           volumeMounts:
             - name: image-cache
               mountPath: /usr/src/app/files

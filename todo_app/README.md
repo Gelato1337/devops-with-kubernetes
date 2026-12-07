@@ -2,9 +2,11 @@
 
 A FastAPI web server. It prints `Server started in port NNNN` on startup.
 
-- `GET /` serves the HTML page: the image, an input field for a new todo (at most 140 characters, enforced with
-  `maxlength` and shown with a counter), a Send button (does not send anything yet) and a list of hardcoded todos
-  (`TODOS` in `main.py`).
+- `GET /` serves the HTML page: the image, a form for a new todo (at most 140 characters, enforced with `maxlength`
+  and shown with a counter) and the list of todos. The page is rendered on the server: the todos are fetched from the
+  todo backend (`../todo_backend`, `GET /todos`) for every page load.
+- `POST /todos` receives the form, passes the todo to the backend as JSON (`POST /todos`) and redirects back to `/`
+  (Post/Redirect/Get, so reloading the page does not send the todo again).
 - `GET /image` serves a random image from [Lorem Picsum](https://picsum.photos/1200). The image is cached in
   `CACHE_DIR` (a PersistentVolume in Kubernetes) and kept for `IMAGE_TTL_SECONDS` (600 s = 10 min). After that the old
   image is served once more, and the next request fetches a new one. Because the cache is on a PersistentVolume, the
@@ -18,12 +20,14 @@ Environment variables:
 | `CACHE_DIR` | `/usr/src/app/files` | where `image.jpg` and `image-meta.json` are kept |
 | `IMAGE_URL` | `https://picsum.photos/1200` | image source |
 | `IMAGE_TTL_SECONDS` | `600` | how long one image is kept |
+| `TODO_BACKEND_URL` | `http://todo-backend-svc:2345` | where the todo backend is |
 
 ## Build and run locally
 
 ```sh
-docker build -t todo-app:1.13 .
-docker run --rm -p 3000:3000 -e IMAGE_TTL_SECONDS=10 todo-app:1.13   # short TTL for testing
+docker build -t todo-app:2.2 .
+docker run --rm -p 3000:3000 -e IMAGE_TTL_SECONDS=10 todo-app:2.2   # short TTL for testing
+# without a backend at TODO_BACKEND_URL the page says that the todo list is not available
 # open http://localhost:3000
 ```
 
@@ -37,7 +41,8 @@ The PersistentVolume and claim for the image cache are in `../volumes/`.
 ```sh
 docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo   # local path for the PersistentVolume
 kubectl apply -f ../volumes/
-k3d image import todo-app:1.13 -c k3s-default
+k3d image import todo-app:2.2 -c k3s-default
+kubectl apply -f ../todo_backend/manifests/   # the backend
 kubectl apply -f manifests/
 kubectl logs deployment/todo-app-dep
 ```

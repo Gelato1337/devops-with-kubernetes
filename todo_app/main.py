@@ -9,26 +9,21 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, Form, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 PORT = int(os.environ.get("PORT", "3000"))
 CACHE_DIR = Path(os.environ.get("CACHE_DIR", "/usr/src/app/files"))  # a persistent volume in Kubernetes
 IMAGE_URL = os.environ.get("IMAGE_URL", "https://picsum.photos/1200")
 IMAGE_TTL_SECONDS = int(os.environ.get("IMAGE_TTL_SECONDS", "600"))  # 10 minutes
+# The todos are kept by the todo-backend service, reached through its Service name.
+TODO_BACKEND_URL = os.environ.get("TODO_BACKEND_URL", "http://todo-backend-svc:2345")
 
 IMAGE_FILE = CACHE_DIR / "image.jpg"
 META_FILE = CACHE_DIR / "image-meta.json"
 image_lock = threading.Lock()  # one request at a time decides whether to fetch
 
 TODO_MAX_LENGTH = 140
-
-# Hardcoded for now; storing todos comes in a later exercise.
-TODOS = [
-    "Learn JavaScript",
-    "Learn React",
-    "Build a project",
-]
 
 INDEX_HTML = """<!doctype html>
 <html lang="en">
@@ -47,13 +42,14 @@ INDEX_HTML = """<!doctype html>
     <h1>The project App</h1>
     <img src="/image" alt="Random image from Lorem Picsum, changes every 10 minutes">
 
-    <form id="todo-form">
-      <input id="todo-input" name="todo" type="text" maxlength="{max_length}" required
+    <form id="todo-form" action="/todos" method="post">
+      <input id="todo-input" name="content" type="text" maxlength="{max_length}" required
              placeholder="What needs to be done?" aria-label="New todo">
       <button type="submit">Send</button>
     </form>
     <div id="counter">0/{max_length}</div>
 
+    {backend_error}
     <ul>
 {todo_items}
     </ul>
@@ -67,8 +63,6 @@ INDEX_HTML = """<!doctype html>
       input.addEventListener("input", () => {{
         counter.textContent = input.value.length + "/{max_length}";
       }});
-      // The button does not send anything yet.
-      document.getElementById("todo-form").addEventListener("submit", (e) => e.preventDefault());
     </script>
   </body>
 </html>
@@ -126,10 +120,37 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+def backend_request(method: str, path: str, body: dict | None = None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(TODO_BACKEND_URL + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        return json.load(resp)
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
-    todo_items = "\n".join(f"      <li>{html.escape(todo)}</li>" for todo in TODOS)
-    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items)
+    # Server-side rendering: the todos are fetched from the backend and put into the HTML here.
+    backend_error = ""
+    try:
+        todos = backend_request("GET", "/todos")
+    except OSError as err:
+        print(f"Could not fetch todos from {TODO_BACKEND_URL}: {err}", flush=True)
+        todos = []
+        backend_error = "<p><strong>The todo list is not available right now.</strong></p>"
+    todo_items = "\n".join(f"      <li>{html.escape(todo['content'])}</li>" for todo in todos)
+    return INDEX_HTML.format(max_length=TODO_MAX_LENGTH, todo_items=todo_items, backend_error=backend_error)
+
+
+@app.post("/todos")
+def create_todo(content: str = Form(...)) -> RedirectResponse:
+    # The HTML form posts here; the todo is passed on to the backend as JSON.
+    try:
+        backend_request("POST", "/todos", {"content": content})
+    except OSError as err:
+        print(f"Could not send the todo to {TODO_BACKEND_URL}: {err}", flush=True)
+        raise HTTPException(status_code=502, detail="The todo could not be saved")
+    return RedirectResponse("/", status_code=303)  # Post/Redirect/Get: reload shows the list, no resubmit
 
 
 @app.get("/image")
