@@ -16,9 +16,9 @@ On a real setup the image would be pushed to Docker Hub; here it is imported int
 
 ```sh
 k3d image import todo-app:1.2 -c k3s-default
-kubectl create deployment todo-app-dep --image=todo-app:1.2
-kubectl set env deployment/todo-app-dep PORT=8000   # optional: pick another port
+kubectl apply -f manifests/deployment.yaml
 kubectl logs deployment/todo-app-dep
 ```
 
+The port is set with the `PORT` env var in `manifests/deployment.yaml`.
 The port is not reachable from outside the cluster yet (networking comes later).
