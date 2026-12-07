@@ -7,7 +7,14 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: exercises
 resources:
-  - manifests/configmap.yaml
-  - manifests/deployment.yaml
-  - manifests/service.yaml
-  - manifests/ingress.yaml
+- manifests/configmap.yaml
+- manifests/deployment.yaml
+- manifests/service.yaml
+- manifests/ingress.yaml
+images:
+- name: log-output-reader
+  newName: ghcr.io/gelato1337/log-output-reader
+  newTag: 994af9d7478b7f55088a14658f3f2fc9700fe70e
+- name: log-output-writer
+  newName: ghcr.io/gelato1337/log-output-writer
+  newTag: 994af9d7478b7f55088a14658f3f2fc9700fe70e
