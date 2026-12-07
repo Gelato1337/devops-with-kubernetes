@@ -19,9 +19,13 @@ curl localhost:3000/pings
 
 On a real setup the image would be pushed to Docker Hub; here it is imported into the k3d nodes.
 
+All objects are in the namespace `exercises` (set in each manifest's `metadata.namespace`).
+
 ```sh
+kubectl create namespace exercises      # once
 k3d image import ping-pong:2.1 -c k3s-default
 kubectl apply -f manifests/
+kubectl get pods -n exercises
 ```
 
 The app has no Ingress of its own: it shares the Ingress of the Log output app
@@ -35,5 +39,5 @@ curl localhost:8081/pingpong
 Calling the Service from inside the cluster with a throwaway debugging pod:
 
 ```sh
-kubectl run -i --rm --restart=Never --image busybox:1.37 bb -- wget -qO - http://ping-pong-svc:2345/pings
+kubectl run -n exercises -i --rm --restart=Never --image busybox:1.37 bb -- wget -qO - http://ping-pong-svc:2345/pings
 ```

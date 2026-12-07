@@ -30,11 +30,15 @@ manifest would refer to them by that name.
 The cluster is created with `k3d cluster create --port 8082:30080@agent:0 -p 8081:80@loadbalancer --agents 2`
 (host port 8081 goes to the Traefik ingress controller).
 
+All objects are in the namespace `exercises` (set in each manifest's `metadata.namespace`), shared with Ping-pong.
+
 ```sh
+kubectl create namespace exercises      # once
 k3d image import log-output-writer:1.10 log-output-reader:2.1 -c k3s-default
 kubectl apply -f manifests/
 kubectl apply -f ../ping-pong/manifests/
-kubectl logs -f deployment/log-output-dep -c writer   # pick the container with -c
+kubectl get all,ing -n exercises
+kubectl logs -f -n exercises deployment/log-output-dep -c writer   # pick the container with -c
 curl localhost:8081/pingpong
 curl localhost:8081    # through the Ingress
 ```
