@@ -1,0 +1,35 @@
+# Ping-pong as a Knative Service (5.7): Knative creates a Revision, its Deployment and the routing, scales the pods
+# with the number of requests and down to zero when there are none. The count stays in Postgres, so a new pod
+# continues from where the last one stopped.
+#   in the cluster:  http://ping-pong.exercises.svc.cluster.local   (what the Log output reader calls)
+#   from the host:   curl -H "Host: ping-pong.exercises.<load balancer IP>.sslip.io" http://localhost:9081/
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ping-pong
+spec:
+  template:
+    spec:
+      containers:
+        # dev.local/...: Knative does not try to look this local image up in a registry (it resolves tags to digests
+        # for every other registry, which fails for an image that exists only in the k3d nodes)
+        - image: dev.local/ping-pong:4.1
+          ports:
+            - containerPort: 3000 # Knative sets the env PORT to this; the app reads PORT
+          readinessProbe: # 200 only when the counter can be read from Postgres (4.1)
+            httpGet:
+              path: /healthz
+          env:
+            - name: PGHOST
+              value: postgres-svc
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: postgres
+            - name: PGDATABASE
+              value: postgres
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ping-pong-postgres
+                  key: POSTGRES_PASSWORD

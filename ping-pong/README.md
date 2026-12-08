@@ -13,6 +13,10 @@
 strips the `/pingpong` prefix with a Traefik `Middleware` (`../log_output/manifests/ingress.yaml`), the same effect
 as the URL rewrite on GKE. Until 4.1 the local manifests ran `ping-pong:2.7` (game at `/pingpong`).
 
+**Serverless (5.7):** on the separate k3d cluster `knative`, Ping-pong runs as a Knative Service
+(`../serverless/log-output/ping-pong-ksvc.yaml`, same image as `dev.local/ping-pong:4.1`), scaled to zero when idle.
+See `../serverless/README.md`.
+
 The count is kept in a Postgres database (table `pingpong`, one row), so it survives restarts. Each request runs one
 atomic `UPDATE ... RETURNING`, so parallel requests never get the same number. On startup the HTTP server starts at
 once, and a background thread waits until the database accepts connections, then creates the table if it is missing.

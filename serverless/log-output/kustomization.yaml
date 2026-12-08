@@ -1,0 +1,56 @@
+# Log output with a serverless Ping-pong (5.7), on the separate k3d cluster "knative" (see ../README.md).
+#   kubectl kustomize serverless/log-output     # show the result
+# Builds on ../../log_output (Log output as ArgoCD deploys it on k3s-default, GHCR images) and changes it:
+# Ping-pong is a Knative Service, the reader calls it by its full cluster DNS name, there is no Traefik (the Log output
+# Service is a NodePort instead of the Ingress), and the reader has no readiness probe (see below).
+# Postgres comes from ../../ping-pong/manifests/postgres.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: exercises
+resources:
+- ../../log_output
+- namespace.yaml
+- ping-pong-ksvc.yaml
+patches:
+# no Traefik on the knative cluster
+- patch: |-
+    $patch: delete
+    apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: log-output-ingress
+      namespace: exercises
+- patch: |-
+    $patch: delete
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      name: strip-pingpong
+      namespace: exercises
+# Log output from the host: nodePort 30080, which k3d maps to http://localhost:9082/
+- target:
+    kind: Service
+    name: log-output-svc
+  patch: |-
+    - op: replace
+      path: /spec/type
+      value: NodePort
+    - op: add
+      path: /spec/ports/0/nodePort
+      value: 30080
+# The reader: the Knative Service's full DNS name (the material's tip), and no readiness probe. The probe asks
+# Ping-pong for the count every 5 s, which would keep Ping-pong from ever scaling to zero.
+- target:
+    kind: Deployment
+    name: log-output-dep
+  patch: |-
+    - op: test # fails the build if env[2] is not PINGPONG_URL any more
+      path: /spec/template/spec/containers/1/env/2/name
+      value: PINGPONG_URL
+    - op: replace
+      path: /spec/template/spec/containers/1/env/2
+      value:
+        name: PINGPONG_URL
+        value: http://ping-pong.exercises.svc.cluster.local/pings
+    - op: remove
+      path: /spec/template/spec/containers/1/readinessProbe
