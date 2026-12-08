@@ -1,5 +1,6 @@
 """Log output reader: at GET / serve the content of a config file, the env variable MESSAGE,
-the latest line of the shared log file and the Ping-pong request count (asked from Ping-pong over HTTP).
+the latest line of the shared log file, the Ping-pong request count (asked from Ping-pong over HTTP) and, when
+GREETER_URL is set, a greeting from the greeter service (5.3, service mesh).
 GET /healthz answers 200 only when the count can be fetched from Ping-pong (readiness probe)."""
 import json
 import os
@@ -17,6 +18,8 @@ LOG_FILE = os.environ.get("LOG_FILE", "/usr/src/app/files/log.txt")
 PINGPONG_URL = os.environ.get("PINGPONG_URL", "http://ping-pong-svc:2345/pings")
 INFO_FILE = os.environ.get("INFO_FILE", "/usr/src/app/config/information.txt")  # from a ConfigMap
 MESSAGE = os.environ.get("MESSAGE", "")  # from a ConfigMap
+# The greeter Service (5.3). Not set = no greeting line (the GitOps deployment on k3s-default has no greeter).
+GREETER_URL = os.environ.get("GREETER_URL", "")
 
 
 def info_file_content() -> str:
@@ -57,6 +60,15 @@ def pingpong_ok() -> bool:
         return False
 
 
+def greeting() -> str:
+    try:
+        with urllib.request.urlopen(GREETER_URL, timeout=3) as resp:
+            return resp.read().decode().strip()
+    except OSError as err:
+        print(f"Could not get a greeting from {GREETER_URL}: {err}", flush=True)
+        return "unknown (greeter not reachable)"
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/healthz":
@@ -76,7 +88,10 @@ class Handler(BaseHTTPRequestHandler):
             f"env variable: MESSAGE={MESSAGE}\n"
             f"{latest_line()}.\n"
             f"Ping / Pongs: {pingpong_count()}\n"
-        ).encode()
+        )
+        if GREETER_URL:
+            body += f"greetings: {greeting()}\n"
+        body = body.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
