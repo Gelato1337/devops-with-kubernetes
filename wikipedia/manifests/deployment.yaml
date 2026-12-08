@@ -1,0 +1,76 @@
+# Wikipedia pages (5.4): three containers share one emptyDir volume, which is nginx's public www directory.
+#   1. init container: downloads the Kubernetes article before nginx starts, so there is always a page to serve.
+#   2. sidecar: runs next to nginx for the pod's whole life; every 5-15 minutes (random) it replaces the page with a
+#      random Wikipedia article.
+#   3. main container: nginx serves whatever is in the directory.
+# The sidecar is a "native" sidecar: an init container with restartPolicy: Always (Kubernetes 1.29+). Kubernetes
+# starts it after the init container above has finished and before nginx, keeps it running (and restarts it if it
+# fails) while the pod runs, and stops it after nginx when the pod ends.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: exercises
+  name: wikipedia-dep
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wikipedia
+  template:
+    metadata:
+      labels:
+        app: wikipedia
+    spec:
+      volumes:
+        - name: www # lives as long as the pod
+          emptyDir: {}
+      initContainers:
+        - name: fetch-kubernetes-page
+          image: curlimages/curl:8.23.0
+          command:
+            - curl
+            - --fail
+            - --silent
+            - --show-error
+            - --location
+            - --user-agent # Wikipedia refuses requests without a descriptive User-Agent
+            - wikipedia-sidecar-exercise/1.0 (DevOps with Kubernetes course)
+            - --output
+            - /www/index.html
+            - https://en.wikipedia.org/wiki/Kubernetes
+          volumeMounts:
+            - name: www
+              mountPath: /www
+        - name: random-page-fetcher
+          image: curlimages/curl:8.23.0
+          restartPolicy: Always # this makes it a sidecar instead of a run-once init container
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              while true; do
+                wait_s=$(shuf -i 300-900 -n 1)   # 5-15 minutes
+                echo "next random page in ${wait_s} s"
+                sleep "$wait_s"
+                # download to a temporary file and rename it, so nginx never serves a half-written page
+                if url=$(curl --fail --silent --show-error --location \
+                      --user-agent "wikipedia-sidecar-exercise/1.0 (DevOps with Kubernetes course)" \
+                      --output /www/index.html.tmp --write-out '%{url_effective}' \
+                      https://en.wikipedia.org/wiki/Special:Random); then
+                  mv /www/index.html.tmp /www/index.html
+                  echo "now serving $url"
+                else
+                  echo "download failed, keeping the previous page"
+                fi
+              done
+          volumeMounts:
+            - name: www
+              mountPath: /www
+      containers:
+        - name: nginx
+          image: nginx:1.30.8-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: www
+              mountPath: /usr/share/nginx/html # nginx's default public directory
+              readOnly: true

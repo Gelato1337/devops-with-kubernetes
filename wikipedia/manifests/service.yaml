@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: exercises
+  name: wikipedia-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: wikipedia
+  ports:
+    - port: 80
+      protocol: TCP
+      targetPort: 80
+---
+# http://wikipedia.localhost:8081/ (curl and browsers send *.localhost to 127.0.0.1)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  namespace: exercises
+  name: wikipedia-ingress
+spec:
+  rules:
+    - host: wikipedia.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wikipedia-svc
+                port:
+                  number: 80

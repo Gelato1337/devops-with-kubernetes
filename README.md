@@ -66,7 +66,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 5.1 | DIY CRD & Controller | [5.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/5.1/dummysite) |
 | 5.2 | Getting started with Istio service mesh | |
 | 5.3 | Log app, the Service Mesh Edition | |
-| 5.4 | Wikipedia with init and sidecar | |
+| 5.4 | Wikipedia with init and sidecar | [5.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/5.4/wikipedia) |
 | 5.5 | Platform comparison | |
 | 5.6 | Trying serverless | |
 | 5.7 | Deploy to serverless | |
