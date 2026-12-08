@@ -1,0 +1,42 @@
+# Log output in the Istio ambient service mesh (5.3), on the separate k3d cluster "mesh" (see README.md).
+#   kubectl kustomize service-mesh/log-output     # show the result
+# Builds on ../../log_output (Log output exactly as ArgoCD deploys it on k3s-default, GHCR images) and changes it
+# for the mesh: no Traefik Ingress (an Istio Gateway instead), the reader asks the greeter for a greeting, plus the
+# greeter (two versions, 75/25 split) and Ping-pong as a plain Deployment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: exercises
+resources:
+- ../../log_output
+- namespace.yaml
+- waypoint.yaml
+- greeter.yaml
+- greeter-route.yaml
+- gateway.yaml
+- ping-pong.yaml
+patches:
+# Traefik's Ingress and Middleware do not exist here (no Traefik on the mesh cluster)
+- patch: |-
+    $patch: delete
+    apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: log-output-ingress
+      namespace: exercises
+- patch: |-
+    $patch: delete
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      name: strip-pingpong
+      namespace: exercises
+# the reader asks greeter-svc for a greeting
+- target:
+    kind: Deployment
+    name: log-output-dep
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/1/env/-
+      value:
+        name: GREETER_URL
+        value: http://greeter-svc/

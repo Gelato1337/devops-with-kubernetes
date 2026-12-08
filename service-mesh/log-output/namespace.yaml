@@ -1,0 +1,10 @@
+# The namespace joins the Istio ambient mesh: ztunnel (one per node) carries all pod traffic in mTLS (L4).
+# use-waypoint sends traffic to the namespace's Services through the waypoint proxy (waypoint.yaml), which is what
+# applies L7 rules such as the weighted HTTPRoute for the greeter.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exercises
+  labels:
+    istio.io/dataplane-mode: ambient
+    istio.io/use-waypoint: waypoint

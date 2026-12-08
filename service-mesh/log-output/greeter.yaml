@@ -1,0 +1,95 @@
+# Greeter (5.3): two versions of the same image (../../greeter), told apart by the label `version` and the env
+# GREETING. Three Services:
+#   greeter-svc   all greeter pods; the Log output reader calls this one. The HTTPRoute (greeter-route.yaml) is
+#                 attached to it, so the waypoint sends its traffic on to the two Services below by weight.
+#   greeter-svc-1 only v1 pods
+#   greeter-svc-2 only v2 pods
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: greeter-v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: greeter
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: greeter
+        version: v1
+    spec:
+      containers:
+        - name: greeter
+          image: greeter:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3000"
+            - name: GREETING
+              value: hello from greeter v1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: greeter-v2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: greeter
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: greeter
+        version: v2
+    spec:
+      containers:
+        - name: greeter
+          image: greeter:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3000"
+            - name: GREETING
+              value: moi from greeter v2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: greeter-svc
+spec:
+  selector:
+    app: greeter
+  ports:
+    - name: http # the port name tells Istio the protocol
+      port: 80
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: greeter-svc-1
+spec:
+  selector:
+    app: greeter
+    version: v1
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: greeter-svc-2
+spec:
+  selector:
+    app: greeter
+    version: v2
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000

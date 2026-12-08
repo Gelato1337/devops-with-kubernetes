@@ -15,7 +15,8 @@ Two containers in one pod, sharing an `emptyDir` volume mounted at `/usr/src/app
   Ping / Pongs: 3
   ```
 
-  Port from env `PORT` (default 3000).
+  Port from env `PORT` (default 3000). Since 5.3, when `GREETER_URL` is set (only in the service mesh setup,
+  `../service-mesh/`), a last line `greetings: <answer of the greeter>` is added.
 
   `GET /healthz` answers 200 only when the count can be fetched from Ping-pong, otherwise 500 (4.1).
 

@@ -58,3 +58,45 @@ Results on the `mesh` cluster:
   (exit 56). After the waypoint and the L7 policy: `DELETE` from curl → `RBAC: access denied`, `GET` from
   reviews-v1 → `RBAC: access denied`, `GET` from curl → `Simple Bookstore App`.
 - 90/10 HTTPRoute on the `reviews` Service: 100 product pages → 90 from reviews-v1, 10 from reviews-v2.
+
+## 5.3 Log output in the mesh, with a greeter
+
+`log-output/` is a Kustomize configuration for the `mesh` cluster. It takes Log output exactly as ArgoCD deploys it
+on `k3s-default` (`../log_output`, GHCR images) and changes it for the mesh:
+
+- `namespace.yaml`: the namespace `exercises` with `istio.io/dataplane-mode: ambient` (all its pods are in the mesh:
+  ztunnel carries their traffic in mTLS) and `istio.io/use-waypoint: waypoint`.
+- `waypoint.yaml`: the namespace's waypoint proxy (L7). Without it, ztunnel only does L4 and the weighted HTTPRoute
+  below would be ignored.
+- `greeter.yaml`: the greeter (`../greeter`, one image, the greeting from the env `GREETING`) in two versions,
+  `greeter-v1` and `greeter-v2` (label `version`), and three Services: `greeter-svc` (all versions; the reader calls
+  it), `greeter-svc-1` (v1), `greeter-svc-2` (v2).
+- `greeter-route.yaml`: an HTTPRoute whose parent is the **Service** `greeter-svc`: 75 % to `greeter-svc-1`, 25 % to
+  `greeter-svc-2` (applied by the waypoint).
+- The reader gets `GREETER_URL=http://greeter-svc/` (a patch) and shows `greetings: ...` as its last line. Without
+  `GREETER_URL` (on `k3s-default`) the line is left out.
+- `gateway.yaml`: a Kubernetes Gateway implemented by Istio + HTTPRoute (`/` → Log output, `/pingpong` → Ping-pong
+  with the prefix rewritten), instead of the Traefik Ingress (no Traefik here). k3d maps it to http://localhost:9080.
+- `ping-pong.yaml`: Ping-pong as a plain Deployment (no Argo Rollouts on this cluster); its Service and Postgres come
+  from `../ping-pong/manifests/`.
+
+```sh
+docker build -t greeter:5.3 greeter/ && k3d image import greeter:5.3 ping-pong:4.1 -c mesh
+export SOPS_AGE_KEY_FILE=/Users/laatojoo/coding/devops-k8s/keys/key.txt
+kubectl apply -k service-mesh/log-output
+sops --decrypt ping-pong/secrets/postgres-secret.enc.yaml | kubectl apply -f -
+kubectl apply -f ping-pong/manifests/postgres.yaml -f ping-pong/manifests/service.yaml
+
+curl localhost:9080/                    # ... Ping / Pongs: N, greetings: hello from greeter v1 (or v2)
+curl localhost:9080/pingpong            # pong N
+for i in $(seq 1 400); do curl -s localhost:9080/ | grep greetings; done | sort | uniq -c
+istioctl ztunnel-config workloads       # exercises pods: HBONE
+istioctl dashboard kiali                # Traffic Graph, namespace exercises, Versioned app graph
+```
+
+Results: 400 requests → 295 `hello from greeter v1`, 105 `moi from greeter v2` (73.75 % / 26.25 %). Kiali
+(`kiali-greeter-split.png`, last 5 min): log-output → greeter-svc-1 35.9 % and → greeter-svc-2 12.2 % of the
+reader's outgoing requests (the rest goes to Ping-pong), i.e. 74.6 % / 25.4 % of the greeter traffic; v1 1.50
+req/s, v2 0.51 req/s.
+
+![Kiali: the greeter traffic split](kiali-greeter-split.png)
