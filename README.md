@@ -64,7 +64,7 @@ key is not in this repository. Apply them with `sops --decrypt <file> | kubectl 
 | 4.9 | The project, step 25 | [4.9](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.9/project-gitops) |
 | 4.10 | The project, the grande finale | [4.10](https://github.com/Gelato1337/devops-with-kubernetes-config/tree/4.10) (configuration; code + workflow: [4.10](https://github.com/Gelato1337/devops-with-kubernetes/tree/4.10/.github/workflows)) |
 | 5.1 | DIY CRD & Controller | [5.1](https://github.com/Gelato1337/devops-with-kubernetes/tree/5.1/dummysite) |
-| 5.2 | Getting started with Istio service mesh | |
+| 5.2 | Getting started with Istio service mesh | [5.2](https://github.com/Gelato1337/devops-with-kubernetes/tree/5.2/service-mesh) |
 | 5.3 | Log app, the Service Mesh Edition | |
 | 5.4 | Wikipedia with init and sidecar | [5.4](https://github.com/Gelato1337/devops-with-kubernetes/tree/5.4/wikipedia) |
 | 5.5 | Platform comparison | |
