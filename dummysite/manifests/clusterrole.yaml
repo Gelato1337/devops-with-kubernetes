@@ -1,0 +1,23 @@
+# What the controller may do, in every namespace (a ClusterRole, because DummySites can be in any namespace).
+# It never deletes anything: the objects it creates have the DummySite as their owner, so Kubernetes' garbage
+# collector removes them when the DummySite is deleted.
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: dummysite-controller-role
+rules:
+  - apiGroups: ["stable.dwk"]
+    resources: ["dummysites"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["stable.dwk"]
+    resources: ["dummysites/status"]
+    verbs: ["patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: [""] # the core API group (Services)
+    resources: ["services"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "create", "patch"]

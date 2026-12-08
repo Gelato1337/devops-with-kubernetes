@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: dummysite
+  name: dummysite-controller-dep
+spec:
+  replicas: 1 # one controller; two would both act on every DummySite
+  selector:
+    matchLabels:
+      app: dummysite-controller
+  template:
+    metadata:
+      labels:
+        app: dummysite-controller
+    spec:
+      serviceAccountName: dummysite-controller-account # its token is what the Kubernetes client uses
+      containers:
+        - name: dummysite-controller
+          image: dummysite-controller:5.1
+          imagePullPolicy: IfNotPresent
+          env:
+            # each copy gets the Ingress host <name>.<DOMAIN>; curl and browsers send *.localhost to 127.0.0.1
+            - name: DOMAIN
+              value: dummysite.localhost
+            - name: PUBLIC_PORT # only for the address shown in the DummySite's status (k3d maps 8081 -> 80)
+              value: "8081"

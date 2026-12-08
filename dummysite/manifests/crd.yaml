@@ -1,0 +1,46 @@
+# The DummySite resource (5.1): one string property, spec.website_url. The controller (deployment.yaml) watches these
+# and creates a web server that serves a copy of the page.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: dummysites.stable.dwk # <plural>.<group>
+spec:
+  group: stable.dwk
+  scope: Namespaced
+  names:
+    kind: DummySite
+    plural: dummysites
+    singular: dummysite
+    shortNames:
+      - dsite # not "ds": that is already DaemonSets
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {} # the controller writes .status (the address of the copy) without changing the spec
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: ["website_url"]
+              properties:
+                website_url:
+                  type: string
+                  pattern: "^https?://" # the API server rejects anything else
+            status:
+              type: object
+              properties:
+                url: # where the copy can be seen
+                  type: string
+                observedGeneration: # the spec version the controller last acted on
+                  type: integer
+      additionalPrinterColumns:
+        - name: Website
+          type: string
+          jsonPath: .spec.website_url
+        - name: Copy
+          type: string
+          jsonPath: .status.url
