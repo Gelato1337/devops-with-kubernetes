@@ -1,0 +1,16 @@
+# Knative "Traffic splitting", step 1: a changed template (TARGET) creates a new Revision, hello-00002, which gets all
+# the traffic.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hello
+spec:
+  template:
+    spec:
+      containers:
+        - image: ghcr.io/knative/helloworld-go:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: TARGET
+              value: "Knative"
